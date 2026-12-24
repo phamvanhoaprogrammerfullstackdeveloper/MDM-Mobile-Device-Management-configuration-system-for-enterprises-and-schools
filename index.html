@@ -602,6 +602,9 @@ function toast(m,bad){const t=$('#toast');t.textContent=m;t.className='on'+(bad?
 function modal(title,body,ok,onok){const m=$('#modal');m.innerHTML=`<div class="mb" role="dialog" aria-label="${esc(title)}"><h3>${esc(title)}</h3><form>${body}<div class="ma"><button type="button" class="btn" data-act="close">Hủy</button><button class="btn pri">${ok}</button></div></form></div>`;m.hidden=false;const f=$('form',m);f.onsubmit=e=>{e.preventDefault();if(onok(Object.fromEntries(new FormData(f)))!==false)m.hidden=true};const i=$('input,select',m);if(i){i.focus();if(i.name==='name'&&i.type==='text')i.select()}}
 function form(title,fs,ok,fn){modal(title,fs.map(([k,l,t,o])=>`<label class="fl">${l}${t==='select'?`<select name="${k}">${o.map(v=>`<option>${esc(v)}</option>`).join('')}</select>`:`<input name="${k}" type="${t||'text'}" ${t==='tel'?'inputmode="tel" ':''}${k==='desc'||k==='tel'?'':'required'} autocomplete="off">`}</label>`).join(''),ok,fn)}
 const ask=(msg,ok,fn)=>modal('Xác nhận',`<p class="mu" style="margin-bottom:14px">${msg}</p>`,ok,()=>{fn()});
+const NOTE='<label class="fl">Ghi chú giao dịch (không bắt buộc)<textarea name="note" maxlength="200" rows="3" style="width:100%;font-size:16px" placeholder="Ví dụ: mã tham chiếu ngân hàng"></textarea></label>';
+const askNote=(msg,ok,fn)=>modal('Xác nhận',`<p class="mu" style="margin-bottom:14px">${msg}</p>`+NOTE,ok,d=>{fn((d.note||'').trim())});
+const noteOf=x=>x&&x.note?'<br>Ghi chú: '+esc(x.note):'';
 function spend(n,why){const u=me();if(!u||u.credit<n){toast('Không đủ tín dụng, vui lòng liên hệ quản trị viên để nạp thêm.',1);return 0}u.credit-=n;S.tx.unshift({t:Date.now(),msg:why,amt:-n,uid:u.id});return 1}
 const F={q:'',st:'',page:1};
 const stOf=d=>d.status==='left'?'left':d.exp<Date.now()?'expired':d.status;
@@ -630,14 +633,14 @@ profiles:{t:'Hồ sơ cấu hình',add:'Tạo hồ sơ',f:[['name','Tên hồ s�
 codes:{t:'Mã kích hoạt',add:'Tạo mã kích hoạt',f:[['days','Thời hạn (ngày)','select',['30','90','365']]],c:[['Mã',r=>`<b>${esc(r.code)}</b>`],['Hạn đến ngày',r=>r.exp?fmtD(r.exp):r.days+' ngày'],['Trạng thái',r=>`<span class="tag ${r.used?'gy':'ok'}">${r.used?'Đã dùng':'Chưa dùng'}</span>`]]}};
 function list(k){const c=L[k],ro=k==='users'&&!adm();return head(c.t,ro?'Chỉ quản trị viên mới đăng ký và xóa người dùng':'',ro?'':`<button class="btn pri" data-act="add" data-k="${k}">${I('plus')}${c.add}</button>`)+`<div class="card tw"><table class="rt"><thead><tr>${c.c.map(x=>`<th>${x[0]}</th>`).join('')}<th>Tạo lúc</th><th></th></tr></thead><tbody>${S[k].map(r=>`<tr>${c.c.map(x=>`<td data-l="${x[0]}">${x[1](r)}</td>`).join('')}<td class="mu" data-l="Tạo lúc">${ago(r.t)}</td><td class="ra">${k==='codes'?`<button class="ghost" data-act="copy" data-v="${esc(r.code)}">Sao chép</button>`:''}${k==='users'&&!ro?`<button class="ghost" data-act="eu" data-id="${r.id}">${I('pen')}Sửa</button>`:''}${ro?'':`<button class="ghost rd" data-act="del" data-k="${k}" data-id="${r.id}">Xóa</button>`}</td></tr>`).join('')||'<tr><td colspan="9" class="empty">Chưa có dữ liệu.</td></tr>'}</tbody></table></div>`}
 const removals=()=>head('Lịch sử gỡ MDM','Các thiết bị đã được gỡ khỏi quản lý')+`<div class="card tw"><table><thead><tr><th>Trạng thái</th><th>Thiết bị</th><th>Serial</th><th>Thời gian</th><th></th></tr></thead><tbody>${S.removals.map(r=>`<tr><td><span class="tag ${r.ok?'ok':'wt'}">${r.ok?'Thành công':'Chưa kết luận'}</span></td><td><b>${esc(r.name)}</b></td><td class="mu">${esc(r.sn)}</td><td class="mu">${ago(r.t)}</td><td class="ra">${r.ok?'':`<button class="ghost" data-act="conf" data-id="${r.id}">Xác nhận thành công</button>`}</td></tr>`).join('')||'<tr><td colspan="5" class="empty">Chưa có lượt gỡ nào.</td></tr>'}</tbody></table></div>`;
-const credit=()=>head('Tín dụng','Mỗi lần đăng ký hoặc gia hạn thiết bị tốn 1 tín dụng'+(adm()?'':'. Nạp xong chờ quản trị viên duyệt'),`<button class="btn pri" data-act="topup">${I('plus')}Nạp tín dụng</button>`)+`<div class="card pad" style="margin-bottom:16px"><span class="mu">Số dư hiện tại</span><div class="big">${num((me()||{}).credit||0)}</div></div><div class="card tw"><table><thead><tr>${adm()?'<th>Tài khoản</th>':''}<th>Giao dịch</th><th>Số lượng</th><th>Thời gian</th></tr></thead><tbody>${S.tx.filter(t=>adm()||t.uid===S.me).slice(0,50).map(t=>`<tr>${adm()?`<td>${esc((S.users.find(u=>u.id===t.uid)||{}).name||'—')}</td>`:''}<td>${esc(t.msg)}</td><td><b class="${t.amt<0?'r':''}">${t.amt>0?'+':''}${num(t.amt)}</b></td><td class="mu">${ago(t.t)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Chưa có giao dịch.</td></tr>'}</tbody></table></div>`;
+const credit=()=>head('Tín dụng','Mỗi lần đăng ký hoặc gia hạn thiết bị tốn 1 tín dụng'+(adm()?'':'. Nạp xong chờ quản trị viên duyệt'),`<button class="btn pri" data-act="topup">${I('plus')}Nạp tín dụng</button>`)+`<div class="card pad" style="margin-bottom:16px"><span class="mu">Số dư hiện tại</span><div class="big">${num((me()||{}).credit||0)}</div></div><div class="card tw"><table><thead><tr>${adm()?'<th>Tài khoản</th>':''}<th>Giao dịch</th><th>Số lượng</th><th>Thời gian</th></tr></thead><tbody>${S.tx.filter(t=>adm()||t.uid===S.me).slice(0,50).map(t=>`<tr>${adm()?`<td>${esc((S.users.find(u=>u.id===t.uid)||{}).name||'—')}</td>`:''}<td>${esc(t.msg)}<small class="mu">${noteOf(t)}</small></td><td><b class="${t.amt<0?'r':''}">${t.amt>0?'+':''}${num(t.amt)}</b></td><td class="mu">${ago(t.t)}</td></tr>`).join('')||'<tr><td colspan="4" class="empty">Chưa có giao dịch.</td></tr>'}</tbody></table></div>`;
 const RATE=1,minTop=()=>S.minTop||10000,minWd=()=>S.minWd||10000,
 txCode=x=>{const d=new Date(x.t),p=n=>String(n).padStart(2,'0');return({nap:'NT',rut:'RT',phi:'PD',hoan:'HT'})[x.type]+p(d.getFullYear()%100)+p(d.getMonth()+1)+p(d.getDate())+'-'+String(h([x.t,x.uid,x.amt].join('|'))).replace(/[^a-z0-9]/gi,'').slice(-8).toUpperCase().padStart(8,'0')},
 fullT=t=>new Date(t).toLocaleString('vi-VN',{hour:'2-digit',minute:'2-digit',second:'2-digit',day:'2-digit',month:'2-digit',year:'numeric'}),wdAmt=w=>w.amt||w.n*1000;
 const BANKS='Vietcombank|VietinBank|BIDV|Agribank|MB Bank|Techcombank|ACB|VPBank|TPBank|Sacombank|HDBank|VIB|SHB|SeABank|OCB|MSB|Eximbank|LPBank|Nam A Bank|ABBANK|Bac A Bank|BaoViet Bank|BVBank|KienlongBank|NCB|PGBank|PVcomBank|SCB|SaigonBank|VietABank|VietBank|Vikki Bank|MBV|GPBank|VCBNeo|Co-opBank|VBSP|VDB|Shinhan Bank|Woori Bank|HSBC|Standard Chartered|UOB|CIMB|Public Bank|Hong Leong Bank|Indovina Bank|VRB'.split('|');
 const WDS={0:['Chờ duyệt','wt'],1:['Đã chuyển','ok'],2:['Từ chối, đã hoàn','gy']};
 function wdView(){const a=adm(),L=(S.wd||[]).filter(w=>a||w.uid===S.me);
-return `<div class="sec">Rút tiền về ngân hàng</div><div class="acts"><button class="btn pri" data-act="wd">${I('wallet')}Rút tiền</button><span class="mu">1 tín dụng = ${num(RATE)}đ, tối thiểu ${num(minWd())} tín dụng</span></div><div class="card">${L.map(w=>`<div class="row"><span class="tag ${WDS[w.st][1]}">${WDS[w.st][0]}</span><div class="tx"><b>${num(wdAmt(w))}đ → ${esc(w.bank)}</b><small>${esc(w.acc)} · ${esc(w.name)} · ${fmtD(w.t)}${a?' · '+esc((S.users.find(u=>u.id===w.uid)||{}).name||''):''}</small></div>${a&&w.st===0?`<button class="btn" data-act="wdok" data-id="${w.id}">Đã chuyển</button><button class="btn" data-act="wdno" data-id="${w.id}">Từ chối</button>`:''}</div>`).join('')||'<div class="empty">Chưa có lệnh rút tiền. Bấm Rút tiền để tạo lệnh đầu tiên.</div>'}</div>`}
+return `<div class="sec">Rút tiền về ngân hàng</div><div class="acts"><button class="btn pri" data-act="wd">${I('wallet')}Rút tiền</button><span class="mu">1 tín dụng = ${num(RATE)}đ, tối thiểu ${num(minWd())} tín dụng</span></div><div class="card">${L.map(w=>`<div class="row"><span class="tag ${WDS[w.st][1]}">${WDS[w.st][0]}</span><div class="tx"><b>${num(wdAmt(w))}đ → ${esc(w.bank)}</b><small>${esc(w.acc)} · ${esc(w.name)} · ${fmtD(w.t)}${a?' · '+esc((S.users.find(u=>u.id===w.uid)||{}).name||''):''}${noteOf(w)}</small></div>${a&&w.st===0?`<button class="btn" data-act="wdok" data-id="${w.id}">Đã chuyển</button><button class="btn" data-act="wdno" data-id="${w.id}">Từ chối</button>`:''}</div>`).join('')||'<div class="empty">Chưa có lệnh rút tiền. Bấm Rút tiền để tạo lệnh đầu tiên.</div>'}</div>`}
 const logs=()=>head('Nhật ký','Hoạt động gần đây trong hệ thống')+`<div class="card">${S.logs.map(l=>`<div class="row"><div class="tx">${esc(l.msg)}</div><span class="mu">${ago(l.t)}</span></div>`).join('')||'<div class="empty">Chưa có hoạt động.</div>'}</div>`;
 const settings=()=>head('Cài đặt','')+`<div class="card pad"><div class="set"><label class="fl">Tên công ty<input id="orgIn" value="${esc(S.org)}"></label><div class="acts" style="margin:0"><button class="btn pri" data-act="saveorg">Lưu tên công ty</button><button class="btn" data-act="theme">Đổi giao diện sáng/tối</button></div><p class="mu">Dữ liệu được lưu trong trình duyệt này và không chia sẻ cho người khác.</p></div></div>`+(adm()?`<div class="card pad" style="margin-top:16px"><div class="sec">Mức nạp, rút tối thiểu</div><label class="fl">Nạp tối thiểu (tín dụng)<input id="minTop" inputmode="numeric" value="${num(minTop())}"></label><label class="fl">Rút tối thiểu (tín dụng)<input id="minWd" inputmode="numeric" value="${num(minWd())}"></label><button class="btn pri" data-act="savemin">Lưu mức tối thiểu</button></div><div class="card pad" style="margin-top:16px"><div class="sec">Bảo trì server</div><p style="margin-bottom:10px">${S.maint?'Đang bảo trì: chỉ quản trị viên đăng nhập được.':'Hệ thống đang mở cho mọi tài khoản.'}</p><button class="btn${S.maint?' pri':''}" data-act="maint">${S.maint?'Tắt bảo trì':'Bật bảo trì'}</button></div><div class="card pad" style="margin-top:16px"><div class="sec">Reset hệ thống</div><p class="mu" style="margin-bottom:10px">Xóa vĩnh viễn thiết bị, mã, nhóm, hồ sơ, giao dịch, nhật ký và các tài khoản khác. Chỉ giữ tài khoản của bạn.</p><button class="btn r" data-act="wipe">Reset hệ thống</button></div>`:'');
 const DEFMSG='Thiết bị này đang bị khóa. Vui lòng liên hệ bộ phận quản trị theo số điện thoại bên dưới.',DEFPH='0123456789';
@@ -824,7 +827,7 @@ if(u.role==='Quản trị'&&d.role!=='Quản trị'&&!S.users.some(v=>v!==u&&v.r
 const old=u.credit||0;if(cr!==old){u.credit=cr;S.tx.unshift({t:Date.now(),msg:'Quản trị điều chỉnh tín dụng',amt:cr-old,uid:u.id});log('Sửa tín dụng '+em+': '+old+' → '+cr)}u.name=nm;u.email=em;u.tel=tl;u.role=d.role;if(d.pw)u.ph=h(d.pw);log('Sửa tài khoản '+em);commit();toast('Đã cập nhật tài khoản')})},
 rp:e=>{if(!adm())return;const u=S.users.find(v=>v.id==e.dataset.id);form('Đặt lại mật khẩu: '+u.name,[['pw','Mật khẩu mới (từ 6 ký tự)','password']],'Lưu',d=>{if(d.pw.length<6){toast('Mật khẩu cần ít nhất 6 ký tự.',1);return false}u.ph=h(d.pw);log('Đặt lại mật khẩu '+u.email);commit();toast('Đã đặt lại mật khẩu')})},
 reg,add:e=>{if(e.dataset.k==='users'&&!adm())return toast('Chỉ quản trị viên mới đăng ký người dùng.',1);add(e.dataset.k)},
-topup:()=>{if(!adm())return A.mytop();modal('Nạp tín dụng',`<label class="fl">Tài khoản nhận<select name="uid">${S.users.map(v=>`<option value="${v.id}"${v.id===S.me?' selected':''}>${esc(v.name)} — ${esc(v.email)}</option>`).join('')}</select></label><label class="fl">Số lượng tín dụng<input name="amt" type="text" inputmode="numeric" data-amt required placeholder="Tối thiểu ${num(minTop())}" autocomplete="off" enterkeyhint="done"></label><div class="qa">${[minTop(),minTop()*5,minTop()*10].map(v=>`<button type="button" class="btn" data-q="${v}">+${num(v)}</button>`).join('')}</div>`,'Nạp',d=>{const a=unnum(d.amt);if(!Number.isSafeInteger(a)||a<minTop()){toast('Nạp tối thiểu '+num(minTop())+' tín dụng.',1);return false}const t=S.users.find(v=>v.id==d.uid);if(!t){toast('Không tìm thấy tài khoản.',1);return false}t.credit=(t.credit||0)+a;S.tx.unshift({t:Date.now(),msg:'Nạp tín dụng',amt:a,uid:t.id});log('Nạp '+a+' tín dụng cho '+t.email);commit();toast('Đã nạp '+num(a)+' tín dụng cho '+t.name)});document.querySelectorAll('#modal [data-amt]').forEach(i=>i.addEventListener('input',()=>amtIn(i)));document.querySelectorAll('#modal [data-q]').forEach(b=>b.onclick=()=>{const i=$('#modal input[name=amt]');i.value=num(unnum(i.value)+ +b.dataset.q);i.focus()})},
+topup:()=>{if(!adm())return A.mytop();modal('Nạp tín dụng',`<label class="fl">Tài khoản nhận<select name="uid">${S.users.map(v=>`<option value="${v.id}"${v.id===S.me?' selected':''}>${esc(v.name)} — ${esc(v.email)}</option>`).join('')}</select></label><label class="fl">Số lượng tín dụng<input name="amt" type="text" inputmode="numeric" data-amt required placeholder="Tối thiểu ${num(minTop())}" autocomplete="off" enterkeyhint="done"></label><div class="qa">${[minTop(),minTop()*5,minTop()*10].map(v=>`<button type="button" class="btn" data-q="${v}">+${num(v)}</button>`).join('')}</div>`+NOTE,'Nạp',d=>{const a=unnum(d.amt);if(!Number.isSafeInteger(a)||a<minTop()){toast('Nạp tối thiểu '+num(minTop())+' tín dụng.',1);return false}const t=S.users.find(v=>v.id==d.uid);if(!t){toast('Không tìm thấy tài khoản.',1);return false}t.credit=(t.credit||0)+a;S.tx.unshift({t:Date.now(),msg:'Nạp tín dụng',note:(d.note||'').trim(),amt:a,uid:t.id});log('Nạp '+a+' tín dụng cho '+t.email);commit();toast('Đã nạp '+num(a)+' tín dụng cho '+t.name)});document.querySelectorAll('#modal [data-amt]').forEach(i=>i.addEventListener('input',()=>amtIn(i)));document.querySelectorAll('#modal [data-q]').forEach(b=>b.onclick=()=>{const i=$('#modal input[name=amt]');i.value=num(unnum(i.value)+ +b.dataset.q);i.focus()})},
 range:()=>form('Khoảng thời gian',[['p','Thống kê trong','select',['7 ngày','30 ngày','90 ngày']]],'Áp dụng',d=>{S.period=parseInt(d.p);commit()}),
 theme:()=>{const dk=document.documentElement.dataset.theme==='dark';S.theme=dk?'light':'dark';save();refresh()},
 bell:()=>{const c=counts();toast(c.unresp+' thiết bị không phản hồi, '+c.expired+' đã hết hạn cần xử lý');go('home')},
@@ -848,8 +851,8 @@ const L=plans().map(v=>({...v,hot:d.hot?false:v.hot})),v={name:n,desc:d.desc.tri
 if(i<0)L.push(v);else L[i]=v;S.plans=L;log('Cập nhật bảng giá: '+n);commit();toast('Đã lưu gói '+n)})},
 pldel:e=>{if(!adm())return;const i=+e.dataset.i2;ask('Xóa gói '+esc(plans()[i].name)+'?','Xóa gói',()=>{S.plans=plans().filter((_,k)=>k!==i);commit();toast('Đã xóa gói')})}});
 
-function wdSet(id,st){if(!adm())return;const w=(S.wd||[]).find(v=>v.id==id);if(!w||w.st!==0)return;w.st=st;
-if(st===2){const u=S.users.find(v=>v.id===w.uid);if(u){u.credit=(u.credit||0)+w.n;S.tx.unshift({t:Date.now(),msg:'Hoàn tín dụng lệnh rút bị từ chối',amt:w.n,uid:u.id})}}
+function wdSet(id,st,note){if(!adm())return;const w=(S.wd||[]).find(v=>v.id==id);if(!w||w.st!==0)return;w.st=st;if(note){w.note=note;log('Ghi chú lệnh rút '+num(wdAmt(w))+'đ: '+note)}
+if(st===2){const u=S.users.find(v=>v.id===w.uid);if(u){u.credit=(u.credit||0)+w.n;S.tx.unshift({t:Date.now(),msg:'Hoàn tín dụng lệnh rút bị từ chối',note,amt:w.n,uid:u.id})}}
 log((st===1?'Duyệt':'Từ chối')+' lệnh rút '+num(wdAmt(w))+'đ');commit();toast(st===1?'Đã đánh dấu đã chuyển':'Đã từ chối và hoàn tín dụng')}
 Object.assign(A,{
 wd:()=>{const u=me();modal('Rút tiền về ngân hàng',`<p class="mu" style="margin-bottom:12px">Số dư: ${num(u.credit||0)} tín dụng = ${num((u.credit||0)*RATE)}đ</p><label class="fl">Ngân hàng<input id="bq" type="search" placeholder="Tìm ngân hàng…" autocomplete="off" enterkeyhint="search"></label><div class="bl">${[...BANKS].sort((x,y)=>x.localeCompare(y)).map(b=>`<label><input type="radio" name="bank" value="${b}">${b}</label>`).join('')}<p class="mu" id="bn" hidden>Không tìm thấy ngân hàng.</p></div><label class="fl">Số tài khoản<input name="acc" inputmode="numeric" required autocomplete="off"></label><label class="fl">Tên chủ tài khoản<input name="name" required autocomplete="off" autocapitalize="characters"></label><label class="fl">Số tín dụng muốn rút<input name="n" data-amt inputmode="numeric" required autocomplete="off"></label>`,'Gửi lệnh rút',f=>{
@@ -857,8 +860,8 @@ const bank=BANKS.find(b=>b===f.bank),acc=f.acc.replace(/\s/g,''),name=f.name.tri
 const err=!bank?'Hãy chọn ngân hàng trong danh sách.':!/^\d{6,19}$/.test(acc)?'Số tài khoản phải gồm 6–19 chữ số.':!name?'Nhập tên chủ tài khoản.':n<minWd()?'Rút tối thiểu '+num(minWd())+' tín dụng.':n>(u.credit||0)?'Số dư không đủ.':'';
 if(err){toast(err,1);return false}
 u.credit-=n;(S.wd=S.wd||[]).unshift({id:++S.nid,t:Date.now(),uid:u.id,bank,acc,name,n,amt:n*RATE,st:0});S.tx.unshift({t:Date.now(),msg:'Rút tiền về '+bank,amt:-n,uid:u.id});log('Tạo lệnh rút '+num(n*RATE)+'đ về '+bank);commit();toast('Đã gửi lệnh rút, chờ quản trị duyệt')})},
-wdok:e=>ask('Xác nhận bạn đã chuyển tiền cho người nhận?','Đã chuyển',()=>wdSet(e.dataset.id,1)),
-wdno:e=>ask('Từ chối lệnh rút và hoàn lại tín dụng?','Từ chối',()=>wdSet(e.dataset.id,2))});
+wdok:e=>askNote('Xác nhận bạn đã chuyển tiền cho người nhận?','Đã chuyển',n=>wdSet(e.dataset.id,1,n)),
+wdno:e=>askNote('Từ chối lệnh rút và hoàn lại tín dụng?','Từ chối',n=>wdSet(e.dataset.id,2,n))});
 Object.assign(A,{
 shot:e=>{const d=ds(dev(e.dataset.id)),f=document.createElement('input');f.type='file';f.accept='image/*';
 f.onchange=()=>{if(!f.files[0])return;const im=new Image(),url=URL.createObjectURL(f.files[0]);
@@ -910,7 +913,7 @@ document.addEventListener('change',e=>{const a=e.target.closest('[data-act="rtog
 setInterval(()=>{if(route()!=='device'||!$('#login').hidden)return;const d=dev(location.hash.split('/')[2]);if(!d||!d.rs)return;const s=$('#sync');if(s)s.textContent=secAgo(d.sync);if(d.pend&&Date.now()-d.pend>6000&&stOf(d)==='active')checkin(d,true)},1000);
 const noMark=v=>String(v).normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[đĐ]/g,'D').toUpperCase();
 const HT={nap:'Nạp',rut:'Rút',phi:'Phí dịch vụ',hoan:'Hoàn tiền'};let HF='all';
-function items(){const own=x=>adm()||x.uid===S.me,tx=(S.tx||[]).filter(t=>own(t)&&!t.msg.startsWith('Rút tiền')).map(t=>({type:t.amt<0?'phi':t.msg.startsWith('Nạp')?'nap':'hoan',t:t.t,amt:t.amt,uid:t.uid,msg:t.msg}));
+function items(){const own=x=>adm()||x.uid===S.me,tx=(S.tx||[]).filter(t=>own(t)&&!t.msg.startsWith('Rút tiền')).map(t=>({type:t.amt<0?'phi':t.msg.startsWith('Nạp')?'nap':'hoan',t:t.t,amt:t.amt,uid:t.uid,msg:t.msg,note:t.note}));
 return tx.concat((S.wd||[]).filter(own).map(w=>({type:'rut',t:w.t,amt:-w.n,uid:w.uid,msg:'Rút tiền về '+w.bank,w}))).sort((a,b)=>b.t-a.t)}
 function history_(){const all=items(),L=all.filter(x=>HF==='all'||x.type===HF),sum=k=>num(all.filter(x=>x.type===k&&!(x.w&&x.w.st===2)).reduce((n,x)=>n+Math.abs(x.amt),0));
 return head('Lịch sử nạp rút','Bấm vào giao dịch để xem chi tiết')+`<div class="sum">${[['nap','Tổng nạp'],['rut','Tổng rút'],['phi','Phí dịch vụ']].map(k=>`<div class="card"><span class="mu">${k[1]}</span><b>${sum(k[0])}</b></div>`).join('')}</div><div class="bar">${[['all','Tất cả'],...Object.entries(HT)].map(k=>`<button class="btn${HF===k[0]?' pri':''}" data-act="hf" data-k="${k[0]}">${k[1]}</button>`).join('')}</div><div class="card">${L.slice(0,100).map(x=>`<button class="row hrow" data-act="hd" data-i2="${all.indexOf(x)}"><span class="tag ${x.w?WDS[x.w.st][1]:x.amt<0?'gy':'ok'}">${HT[x.type]}</span><span class="tx"><b>${esc(x.msg)}</b><small>${txCode(x)} · ${fullT(x.t)}${x.w?' · '+WDS[x.w.st][0]:''}</small></span><b class="${x.amt<0?'r':''}">${x.amt>0?'+':''}${num(x.amt)}</b></button>`).join('')||'<div class="empty">Chưa có giao dịch nào.</div>'}</div>`}
@@ -921,6 +924,7 @@ navx:()=>{$('#drawer').hidden=true},
 hf:e=>{HF=e.dataset.k;view()},
 hd:e=>{const x=items()[+e.dataset.i2],w=x.w,u=S.users.find(v=>v.id===x.uid)||{},code=txCode(x),st=w?WDS[w.st]:['Hoàn tất','ok'];
 const r=[['Loại giao dịch',HT[x.type]],['Thời gian',fullT(x.t)],['Tài khoản',u.name||'—'],['Email',u.email||'—'],['Nội dung',x.msg]];
+{const nt=x.note||(w&&w.note);if(nt)r.push(['Ghi chú admin',nt])}
 if(w)r.push(['Ngân hàng',w.bank],['Số tài khoản',w.acc],['Chủ tài khoản',w.name],['Tiền nhận',num(wdAmt(w))+'đ']);
 modal('Chi tiết giao dịch',`<div class="rc"><div class="rc-top"><b class="rc-amt">${x.amt>0?'+':''}${num(x.amt)}</b><span class="mu">tín dụng</span><span class="tag ${st[1]}">${st[0]}</span></div><div class="rc-code"><div><span class="mu">Mã giao dịch</span><b>${code}</b></div><button type="button" class="btn" data-act="copy" data-v="${code}">Sao chép</button></div>${r.map(a=>`<div class="rc-row"><span class="mu">${a[0]}</span><b>${esc(a[1])}</b></div>`).join('')}</div>`,'Đóng',()=>{})},
 maint:()=>{if(!adm())return;const on=!S.maint;ask(on?'Bật bảo trì? Tài khoản không phải quản trị sẽ không đăng nhập được.':'Mở lại hệ thống cho mọi tài khoản?','Đồng ý',()=>{S.maint=on;log((on?'Bật':'Tắt')+' bảo trì server');commit()})},
@@ -982,12 +986,13 @@ const lgIcon=()=>$('#lgth').textContent='';
 $('#lgth').onclick=()=>{S.theme=document.documentElement.dataset.theme==='dark'?'light':'dark';save();applyTheme();lgIcon()};
 new MutationObserver(lgIcon).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});lgIcon();
 // Độ trễ có hiệu ứng tải cho mọi chức năng
-{const SKIP=['close','menu','nav','navx','bell','copy','shot','wall','logout'],ld=document.createElement('div');let run=false,busy=false;
+{const SKIP=['close','menu','nav','navx','bell','copy','shot','wall','logout','signup'],ld=document.createElement('div');let run=false,busy=false;
 ld.id='ld';ld.hidden=true;ld.setAttribute('role','status');ld.innerHTML='<div><i></i><span>Đang xử lý…</span></div>';document.body.appendChild(ld);
 const find=el=>el.isConnected?el:document.querySelector(el.tagName+['data-act','data-go','data-id','data-k','data-i2','data-t','data-v','data-f'].filter(a=>el.hasAttribute(a)).map(a=>`[${a}="${el.getAttribute(a)}"]`).join(''));
 window.addEventListener('click',e=>{if(run)return;const el=e.target.closest('[data-act],[data-go],#modal .ma button');
 if(!el||el.disabled||SKIP.includes(el.dataset.act)||el.classList.contains('lk')||(el.tagName==='LABEL'))return;
 if(el.closest('#modal .ma')&&!el.dataset.act&&el.form&&!el.form.checkValidity())return;
+if(el.closest('#modal .ma')&&el.closest('.mb').querySelector('[name=otp],.pv-steps'))return;
 e.preventDefault();e.stopImmediatePropagation();if(busy)return;busy=true;ld.hidden=false;
 setTimeout(()=>{ld.hidden=true;busy=false;const t=find(el);if(t){run=true;try{t.click()}finally{run=false}}},500)},true)}
 
@@ -1090,10 +1095,1278 @@ footer.sft .brand{margin-bottom:12px}
 #modal .mb:has(.pv-steps) .ma{flex-direction:column-reverse}#modal .mb:has(.pv-steps) .ma .btn{width:100%;justify-content:center;min-height:46px}#modal .mb:has(.pv-steps) input{width:100%;min-height:46px;font-size:16px}</style>
 <script>const pvSteps=(a,n)=>'<ol class="pv-steps">'+a.map((t,i)=>`<li class="${i<=n?'on':''}">${t}</li>`).join('')+'</ol>';
 document.addEventListener('click',e=>{const b=e.target.closest('[data-cp]');if(!b)return;const done=()=>{b.textContent='Đã chép';setTimeout(()=>b.textContent='Sao chép',1500)},old=()=>{const t=document.createElement('textarea');t.value=b.dataset.cp;t.readOnly=true;b.after(t);t.select();t.setSelectionRange(0,99);if(document.execCommand('copy'))done();t.remove()};navigator.clipboard?navigator.clipboard.writeText(b.dataset.cp).then(done,old):old()});</script>
+<script id="ux-vietqr">
+// Tự tạo mã VietQR ngay trên máy. Bộ mã QR: Kazuhiko Arase (giấy phép MIT)
+window.vietQR=(()=>{const M={};
+(function(){
+M.QRMode = {
+    MODE_NUMBER :       1 << 0,
+    MODE_ALPHA_NUM :    1 << 1,
+    MODE_8BIT_BYTE :    1 << 2,
+    MODE_KANJI :        1 << 3
+};
+
+})();
+(function(){
+M.QRErrorCorrectLevel = {
+	L : 1,
+	M : 0,
+	Q : 3,
+	H : 2
+};
+
+
+})();
+(function(){
+M.QRMaskPattern = {
+	PATTERN000 : 0,
+	PATTERN001 : 1,
+	PATTERN010 : 2,
+	PATTERN011 : 3,
+	PATTERN100 : 4,
+	PATTERN101 : 5,
+	PATTERN110 : 6,
+	PATTERN111 : 7
+};
+
+})();
+(function(){
+var QRMath = {
+
+	glog : function(n) {
+	
+		if (n < 1) {
+			throw new Error("glog(" + n + ")");
+		}
+		
+		return QRMath.LOG_TABLE[n];
+	},
+	
+	gexp : function(n) {
+	
+		while (n < 0) {
+			n += 255;
+		}
+	
+		while (n >= 256) {
+			n -= 255;
+		}
+	
+		return QRMath.EXP_TABLE[n];
+	},
+	
+	EXP_TABLE : new Array(256),
+	
+	LOG_TABLE : new Array(256)
+
+};
+	
+for (var i = 0; i < 8; i++) {
+	QRMath.EXP_TABLE[i] = 1 << i;
+}
+for (var i = 8; i < 256; i++) {
+	QRMath.EXP_TABLE[i] = QRMath.EXP_TABLE[i - 4]
+		^ QRMath.EXP_TABLE[i - 5]
+		^ QRMath.EXP_TABLE[i - 6]
+		^ QRMath.EXP_TABLE[i - 8];
+}
+for (var i = 0; i < 255; i++) {
+	QRMath.LOG_TABLE[QRMath.EXP_TABLE[i] ] = i;
+}
+
+M.QRMath = QRMath;
+
+})();
+(function(){
+var QRMath=M.QRMath;
+
+function QRPolynomial(num, shift) {
+	if (num.length === undefined) {
+		throw new Error(num.length + "/" + shift);
+	}
+
+	var offset = 0;
+
+	while (offset < num.length && num[offset] === 0) {
+		offset++;
+	}
+
+	this.num = new Array(num.length - offset + shift);
+	for (var i = 0; i < num.length - offset; i++) {
+		this.num[i] = num[i + offset];
+	}
+}
+
+QRPolynomial.prototype = {
+
+	get : function(index) {
+		return this.num[index];
+	},
+	
+	getLength : function() {
+		return this.num.length;
+	},
+	
+	multiply : function(e) {
+	
+		var num = new Array(this.getLength() + e.getLength() - 1);
+	
+		for (var i = 0; i < this.getLength(); i++) {
+			for (var j = 0; j < e.getLength(); j++) {
+				num[i + j] ^= QRMath.gexp(QRMath.glog(this.get(i) ) + QRMath.glog(e.get(j) ) );
+			}
+		}
+	
+		return new QRPolynomial(num, 0);
+	},
+	
+	mod : function(e) {
+	
+		if (this.getLength() - e.getLength() < 0) {
+			return this;
+		}
+	
+		var ratio = QRMath.glog(this.get(0) ) - QRMath.glog(e.get(0) );
+	
+		var num = new Array(this.getLength() );
+		
+		for (var i = 0; i < this.getLength(); i++) {
+			num[i] = this.get(i);
+		}
+		
+		for (var x = 0; x < e.getLength(); x++) {
+			num[x] ^= QRMath.gexp(QRMath.glog(e.get(x) ) + ratio);
+		}
+	
+		// recursive call
+		return new QRPolynomial(num, 0).mod(e);
+	}
+};
+
+M.QRPolynomial = QRPolynomial;
+
+})();
+(function(){
+var QRErrorCorrectLevel=M.QRErrorCorrectLevel;
+
+function QRRSBlock(totalCount, dataCount) {
+	this.totalCount = totalCount;
+	this.dataCount  = dataCount;
+}
+
+QRRSBlock.RS_BLOCK_TABLE = [
+
+	// L
+	// M
+	// Q
+	// H
+
+	// 1
+	[1, 26, 19],
+	[1, 26, 16],
+	[1, 26, 13],
+	[1, 26, 9],
+	
+	// 2
+	[1, 44, 34],
+	[1, 44, 28],
+	[1, 44, 22],
+	[1, 44, 16],
+
+	// 3
+	[1, 70, 55],
+	[1, 70, 44],
+	[2, 35, 17],
+	[2, 35, 13],
+
+	// 4		
+	[1, 100, 80],
+	[2, 50, 32],
+	[2, 50, 24],
+	[4, 25, 9],
+	
+	// 5
+	[1, 134, 108],
+	[2, 67, 43],
+	[2, 33, 15, 2, 34, 16],
+	[2, 33, 11, 2, 34, 12],
+	
+	// 6
+	[2, 86, 68],
+	[4, 43, 27],
+	[4, 43, 19],
+	[4, 43, 15],
+	
+	// 7		
+	[2, 98, 78],
+	[4, 49, 31],
+	[2, 32, 14, 4, 33, 15],
+	[4, 39, 13, 1, 40, 14],
+	
+	// 8
+	[2, 121, 97],
+	[2, 60, 38, 2, 61, 39],
+	[4, 40, 18, 2, 41, 19],
+	[4, 40, 14, 2, 41, 15],
+	
+	// 9
+	[2, 146, 116],
+	[3, 58, 36, 2, 59, 37],
+	[4, 36, 16, 4, 37, 17],
+	[4, 36, 12, 4, 37, 13],
+	
+	// 10		
+	[2, 86, 68, 2, 87, 69],
+	[4, 69, 43, 1, 70, 44],
+	[6, 43, 19, 2, 44, 20],
+	[6, 43, 15, 2, 44, 16],
+
+	// 11
+	[4, 101, 81],
+	[1, 80, 50, 4, 81, 51],
+	[4, 50, 22, 4, 51, 23],
+	[3, 36, 12, 8, 37, 13],
+
+	// 12
+	[2, 116, 92, 2, 117, 93],
+	[6, 58, 36, 2, 59, 37],
+	[4, 46, 20, 6, 47, 21],
+	[7, 42, 14, 4, 43, 15],
+
+	// 13
+	[4, 133, 107],
+	[8, 59, 37, 1, 60, 38],
+	[8, 44, 20, 4, 45, 21],
+	[12, 33, 11, 4, 34, 12],
+
+	// 14
+	[3, 145, 115, 1, 146, 116],
+	[4, 64, 40, 5, 65, 41],
+	[11, 36, 16, 5, 37, 17],
+	[11, 36, 12, 5, 37, 13],
+
+	// 15
+	[5, 109, 87, 1, 110, 88],
+	[5, 65, 41, 5, 66, 42],
+	[5, 54, 24, 7, 55, 25],
+	[11, 36, 12],
+
+	// 16
+	[5, 122, 98, 1, 123, 99],
+	[7, 73, 45, 3, 74, 46],
+	[15, 43, 19, 2, 44, 20],
+	[3, 45, 15, 13, 46, 16],
+
+	// 17
+	[1, 135, 107, 5, 136, 108],
+	[10, 74, 46, 1, 75, 47],
+	[1, 50, 22, 15, 51, 23],
+	[2, 42, 14, 17, 43, 15],
+
+	// 18
+	[5, 150, 120, 1, 151, 121],
+	[9, 69, 43, 4, 70, 44],
+	[17, 50, 22, 1, 51, 23],
+	[2, 42, 14, 19, 43, 15],
+
+	// 19
+	[3, 141, 113, 4, 142, 114],
+	[3, 70, 44, 11, 71, 45],
+	[17, 47, 21, 4, 48, 22],
+	[9, 39, 13, 16, 40, 14],
+
+	// 20
+	[3, 135, 107, 5, 136, 108],
+	[3, 67, 41, 13, 68, 42],
+	[15, 54, 24, 5, 55, 25],
+	[15, 43, 15, 10, 44, 16],
+
+	// 21
+	[4, 144, 116, 4, 145, 117],
+	[17, 68, 42],
+	[17, 50, 22, 6, 51, 23],
+	[19, 46, 16, 6, 47, 17],
+
+	// 22
+	[2, 139, 111, 7, 140, 112],
+	[17, 74, 46],
+	[7, 54, 24, 16, 55, 25],
+	[34, 37, 13],
+
+	// 23
+	[4, 151, 121, 5, 152, 122],
+	[4, 75, 47, 14, 76, 48],
+	[11, 54, 24, 14, 55, 25],
+	[16, 45, 15, 14, 46, 16],
+
+	// 24
+	[6, 147, 117, 4, 148, 118],
+	[6, 73, 45, 14, 74, 46],
+	[11, 54, 24, 16, 55, 25],
+	[30, 46, 16, 2, 47, 17],
+
+	// 25
+	[8, 132, 106, 4, 133, 107],
+	[8, 75, 47, 13, 76, 48],
+	[7, 54, 24, 22, 55, 25],
+	[22, 45, 15, 13, 46, 16],
+
+	// 26
+	[10, 142, 114, 2, 143, 115],
+	[19, 74, 46, 4, 75, 47],
+	[28, 50, 22, 6, 51, 23],
+	[33, 46, 16, 4, 47, 17],
+
+	// 27
+	[8, 152, 122, 4, 153, 123],
+	[22, 73, 45, 3, 74, 46],
+	[8, 53, 23, 26, 54, 24],
+	[12, 45, 15, 28, 46, 16],
+
+	// 28
+	[3, 147, 117, 10, 148, 118],
+	[3, 73, 45, 23, 74, 46],
+	[4, 54, 24, 31, 55, 25],
+	[11, 45, 15, 31, 46, 16],
+
+	// 29
+	[7, 146, 116, 7, 147, 117],
+	[21, 73, 45, 7, 74, 46],
+	[1, 53, 23, 37, 54, 24],
+	[19, 45, 15, 26, 46, 16],
+
+	// 30
+	[5, 145, 115, 10, 146, 116],
+	[19, 75, 47, 10, 76, 48],
+	[15, 54, 24, 25, 55, 25],
+	[23, 45, 15, 25, 46, 16],
+
+	// 31
+	[13, 145, 115, 3, 146, 116],
+	[2, 74, 46, 29, 75, 47],
+	[42, 54, 24, 1, 55, 25],
+	[23, 45, 15, 28, 46, 16],
+
+	// 32
+	[17, 145, 115],
+	[10, 74, 46, 23, 75, 47],
+	[10, 54, 24, 35, 55, 25],
+	[19, 45, 15, 35, 46, 16],
+
+	// 33
+	[17, 145, 115, 1, 146, 116],
+	[14, 74, 46, 21, 75, 47],
+	[29, 54, 24, 19, 55, 25],
+	[11, 45, 15, 46, 46, 16],
+
+	// 34
+	[13, 145, 115, 6, 146, 116],
+	[14, 74, 46, 23, 75, 47],
+	[44, 54, 24, 7, 55, 25],
+	[59, 46, 16, 1, 47, 17],
+
+	// 35
+	[12, 151, 121, 7, 152, 122],
+	[12, 75, 47, 26, 76, 48],
+	[39, 54, 24, 14, 55, 25],
+	[22, 45, 15, 41, 46, 16],
+
+	// 36
+	[6, 151, 121, 14, 152, 122],
+	[6, 75, 47, 34, 76, 48],
+	[46, 54, 24, 10, 55, 25],
+	[2, 45, 15, 64, 46, 16],
+
+	// 37
+	[17, 152, 122, 4, 153, 123],
+	[29, 74, 46, 14, 75, 47],
+	[49, 54, 24, 10, 55, 25],
+	[24, 45, 15, 46, 46, 16],
+
+	// 38
+	[4, 152, 122, 18, 153, 123],
+	[13, 74, 46, 32, 75, 47],
+	[48, 54, 24, 14, 55, 25],
+	[42, 45, 15, 32, 46, 16],
+
+	// 39
+	[20, 147, 117, 4, 148, 118],
+	[40, 75, 47, 7, 76, 48],
+	[43, 54, 24, 22, 55, 25],
+	[10, 45, 15, 67, 46, 16],
+
+	// 40
+	[19, 148, 118, 6, 149, 119],
+	[18, 75, 47, 31, 76, 48],
+	[34, 54, 24, 34, 55, 25],
+	[20, 45, 15, 61, 46, 16]
+];
+
+QRRSBlock.getRSBlocks = function(typeNumber, errorCorrectLevel) {
+	
+	var rsBlock = QRRSBlock.getRsBlockTable(typeNumber, errorCorrectLevel);
+	
+	if (rsBlock === undefined) {
+		throw new Error("bad rs block @ typeNumber:" + typeNumber + "/errorCorrectLevel:" + errorCorrectLevel);
+	}
+
+	var length = rsBlock.length / 3;
+	
+	var list = [];
+	
+	for (var i = 0; i < length; i++) {
+
+		var count = rsBlock[i * 3 + 0];
+		var totalCount = rsBlock[i * 3 + 1];
+		var dataCount  = rsBlock[i * 3 + 2];
+
+		for (var j = 0; j < count; j++) {
+			list.push(new QRRSBlock(totalCount, dataCount) );	
+		}
+	}
+	
+	return list;
+};
+
+QRRSBlock.getRsBlockTable = function(typeNumber, errorCorrectLevel) {
+
+	switch(errorCorrectLevel) {
+	case QRErrorCorrectLevel.L :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 0];
+	case QRErrorCorrectLevel.M :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 1];
+	case QRErrorCorrectLevel.Q :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 2];
+	case QRErrorCorrectLevel.H :
+		return QRRSBlock.RS_BLOCK_TABLE[(typeNumber - 1) * 4 + 3];
+	default :
+		return undefined;
+	}
+};
+
+M.QRRSBlock = QRRSBlock;
+
+})();
+(function(){
+function QRBitBuffer() {
+	this.buffer = [];
+	this.length = 0;
+}
+
+QRBitBuffer.prototype = {
+
+	get : function(index) {
+		var bufIndex = Math.floor(index / 8);
+		return ( (this.buffer[bufIndex] >>> (7 - index % 8) ) & 1) == 1;
+	},
+	
+	put : function(num, length) {
+		for (var i = 0; i < length; i++) {
+			this.putBit( ( (num >>> (length - i - 1) ) & 1) == 1);
+		}
+	},
+	
+	getLengthInBits : function() {
+		return this.length;
+	},
+	
+	putBit : function(bit) {
+	
+		var bufIndex = Math.floor(this.length / 8);
+		if (this.buffer.length <= bufIndex) {
+			this.buffer.push(0);
+		}
+	
+		if (bit) {
+			this.buffer[bufIndex] |= (0x80 >>> (this.length % 8) );
+		}
+	
+		this.length++;
+	}
+};
+
+M.QRBitBuffer = QRBitBuffer;
+
+})();
+(function(){
+var QRMode=M.QRMode;
+
+function QR8bitByte(data) {
+	this.mode = QRMode.MODE_8BIT_BYTE;
+	this.data = data;
+}
+
+QR8bitByte.prototype = {
+
+	getLength : function() {
+		return this.data.length;
+	},
+	
+	write : function(buffer) {
+		for (var i = 0; i < this.data.length; i++) {
+			// not JIS ...
+			buffer.put(this.data.charCodeAt(i), 8);
+		}
+	}
+};
+
+M.QR8bitByte = QR8bitByte;
+
+})();
+(function(){
+var QRMode=M.QRMode;
+var QRPolynomial=M.QRPolynomial;
+var QRMath=M.QRMath;
+var QRMaskPattern=M.QRMaskPattern;
+
+var QRUtil = {
+
+    PATTERN_POSITION_TABLE : [
+        [],
+        [6, 18],
+        [6, 22],
+        [6, 26],
+        [6, 30],
+        [6, 34],
+        [6, 22, 38],
+        [6, 24, 42],
+        [6, 26, 46],
+        [6, 28, 50],
+        [6, 30, 54],        
+        [6, 32, 58],
+        [6, 34, 62],
+        [6, 26, 46, 66],
+        [6, 26, 48, 70],
+        [6, 26, 50, 74],
+        [6, 30, 54, 78],
+        [6, 30, 56, 82],
+        [6, 30, 58, 86],
+        [6, 34, 62, 90],
+        [6, 28, 50, 72, 94],
+        [6, 26, 50, 74, 98],
+        [6, 30, 54, 78, 102],
+        [6, 28, 54, 80, 106],
+        [6, 32, 58, 84, 110],
+        [6, 30, 58, 86, 114],
+        [6, 34, 62, 90, 118],
+        [6, 26, 50, 74, 98, 122],
+        [6, 30, 54, 78, 102, 126],
+        [6, 26, 52, 78, 104, 130],
+        [6, 30, 56, 82, 108, 134],
+        [6, 34, 60, 86, 112, 138],
+        [6, 30, 58, 86, 114, 142],
+        [6, 34, 62, 90, 118, 146],
+        [6, 30, 54, 78, 102, 126, 150],
+        [6, 24, 50, 76, 102, 128, 154],
+        [6, 28, 54, 80, 106, 132, 158],
+        [6, 32, 58, 84, 110, 136, 162],
+        [6, 26, 54, 82, 110, 138, 166],
+        [6, 30, 58, 86, 114, 142, 170]
+    ],
+
+    G15 : (1 << 10) | (1 << 8) | (1 << 5) | (1 << 4) | (1 << 2) | (1 << 1) | (1 << 0),
+    G18 : (1 << 12) | (1 << 11) | (1 << 10) | (1 << 9) | (1 << 8) | (1 << 5) | (1 << 2) | (1 << 0),
+    G15_MASK : (1 << 14) | (1 << 12) | (1 << 10)    | (1 << 4) | (1 << 1),
+
+    getBCHTypeInfo : function(data) {
+        var d = data << 10;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) >= 0) {
+            d ^= (QRUtil.G15 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G15) ) );    
+        }
+        return ( (data << 10) | d) ^ QRUtil.G15_MASK;
+    },
+
+    getBCHTypeNumber : function(data) {
+        var d = data << 12;
+        while (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) >= 0) {
+            d ^= (QRUtil.G18 << (QRUtil.getBCHDigit(d) - QRUtil.getBCHDigit(QRUtil.G18) ) );    
+        }
+        return (data << 12) | d;
+    },
+
+    getBCHDigit : function(data) {
+
+        var digit = 0;
+
+        while (data !== 0) {
+            digit++;
+            data >>>= 1;
+        }
+
+        return digit;
+    },
+
+    getPatternPosition : function(typeNumber) {
+        return QRUtil.PATTERN_POSITION_TABLE[typeNumber - 1];
+    },
+
+    getMask : function(maskPattern, i, j) {
+        
+        switch (maskPattern) {
+            
+        case QRMaskPattern.PATTERN000 : return (i + j) % 2 === 0;
+        case QRMaskPattern.PATTERN001 : return i % 2 === 0;
+        case QRMaskPattern.PATTERN010 : return j % 3 === 0;
+        case QRMaskPattern.PATTERN011 : return (i + j) % 3 === 0;
+        case QRMaskPattern.PATTERN100 : return (Math.floor(i / 2) + Math.floor(j / 3) ) % 2 === 0;
+        case QRMaskPattern.PATTERN101 : return (i * j) % 2 + (i * j) % 3 === 0;
+        case QRMaskPattern.PATTERN110 : return ( (i * j) % 2 + (i * j) % 3) % 2 === 0;
+        case QRMaskPattern.PATTERN111 : return ( (i * j) % 3 + (i + j) % 2) % 2 === 0;
+
+        default :
+            throw new Error("bad maskPattern:" + maskPattern);
+        }
+    },
+
+    getErrorCorrectPolynomial : function(errorCorrectLength) {
+
+        var a = new QRPolynomial([1], 0);
+
+        for (var i = 0; i < errorCorrectLength; i++) {
+            a = a.multiply(new QRPolynomial([1, QRMath.gexp(i)], 0) );
+        }
+
+        return a;
+    },
+
+    getLengthInBits : function(mode, type) {
+
+        if (1 <= type && type < 10) {
+
+            // 1 - 9
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 10;
+            case QRMode.MODE_ALPHA_NUM  : return 9;
+            case QRMode.MODE_8BIT_BYTE  : return 8;
+            case QRMode.MODE_KANJI      : return 8;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 27) {
+
+            // 10 - 26
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 12;
+            case QRMode.MODE_ALPHA_NUM  : return 11;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 10;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else if (type < 41) {
+
+            // 27 - 40
+
+            switch(mode) {
+            case QRMode.MODE_NUMBER     : return 14;
+            case QRMode.MODE_ALPHA_NUM  : return 13;
+            case QRMode.MODE_8BIT_BYTE  : return 16;
+            case QRMode.MODE_KANJI      : return 12;
+            default :
+                throw new Error("mode:" + mode);
+            }
+
+        } else {
+            throw new Error("type:" + type);
+        }
+    },
+
+    getLostPoint : function(qrCode) {
+        
+        var moduleCount = qrCode.getModuleCount();
+        var lostPoint = 0;
+        var row = 0; 
+        var col = 0;
+
+        
+        // LEVEL1
+        
+        for (row = 0; row < moduleCount; row++) {
+
+            for (col = 0; col < moduleCount; col++) {
+
+                var sameCount = 0;
+                var dark = qrCode.isDark(row, col);
+
+                for (var r = -1; r <= 1; r++) {
+
+                    if (row + r < 0 || moduleCount <= row + r) {
+                        continue;
+                    }
+
+                    for (var c = -1; c <= 1; c++) {
+
+                        if (col + c < 0 || moduleCount <= col + c) {
+                            continue;
+                        }
+
+                        if (r === 0 && c === 0) {
+                            continue;
+                        }
+
+                        if (dark === qrCode.isDark(row + r, col + c) ) {
+                            sameCount++;
+                        }
+                    }
+                }
+
+                if (sameCount > 5) {
+                    lostPoint += (3 + sameCount - 5);
+                }
+            }
+        }
+
+        // LEVEL2
+
+        for (row = 0; row < moduleCount - 1; row++) {
+            for (col = 0; col < moduleCount - 1; col++) {
+                var count = 0;
+                if (qrCode.isDark(row,     col    ) ) count++;
+                if (qrCode.isDark(row + 1, col    ) ) count++;
+                if (qrCode.isDark(row,     col + 1) ) count++;
+                if (qrCode.isDark(row + 1, col + 1) ) count++;
+                if (count === 0 || count === 4) {
+                    lostPoint += 3;
+                }
+            }
+        }
+
+        // LEVEL3
+
+        for (row = 0; row < moduleCount; row++) {
+            for (col = 0; col < moduleCount - 6; col++) {
+                if (qrCode.isDark(row, col) && 
+                        !qrCode.isDark(row, col + 1) && 
+                         qrCode.isDark(row, col + 2) && 
+                         qrCode.isDark(row, col + 3) && 
+                         qrCode.isDark(row, col + 4) && 
+                        !qrCode.isDark(row, col + 5) && 
+                         qrCode.isDark(row, col + 6) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount - 6; row++) {
+                if (qrCode.isDark(row, col) &&
+                        !qrCode.isDark(row + 1, col) &&
+                         qrCode.isDark(row + 2, col) &&
+                         qrCode.isDark(row + 3, col) &&
+                         qrCode.isDark(row + 4, col) &&
+                        !qrCode.isDark(row + 5, col) &&
+                         qrCode.isDark(row + 6, col) ) {
+                    lostPoint += 40;
+                }
+            }
+        }
+
+        // LEVEL4
+        
+        var darkCount = 0;
+
+        for (col = 0; col < moduleCount; col++) {
+            for (row = 0; row < moduleCount; row++) {
+                if (qrCode.isDark(row, col) ) {
+                    darkCount++;
+                }
+            }
+        }
+        
+        var ratio = Math.abs(100 * darkCount / moduleCount / moduleCount - 50) / 5;
+        lostPoint += ratio * 10;
+
+        return lostPoint;       
+    }
+
+};
+
+M.QRUtil = QRUtil;
+
+})();
+(function(){
+//---------------------------------------------------------------------
+// QRCode for JavaScript
+//
+// Copyright (c) 2009 Kazuhiko Arase
+//
+// URL: http://www.d-project.com/
+//
+// Licensed under the MIT license:
+//   http://www.opensource.org/licenses/mit-license.php
+//
+// The word "QR Code" is registered trademark of 
+// DENSO WAVE INCORPORATED
+//   http://www.denso-wave.com/qrcode/faqpatent-e.html
+//
+//---------------------------------------------------------------------
+// Modified to work in node for this project (and some refactoring)
+//---------------------------------------------------------------------
+
+var QR8bitByte=M.QR8bitByte;
+var QRUtil=M.QRUtil;
+var QRPolynomial=M.QRPolynomial;
+var QRRSBlock=M.QRRSBlock;
+var QRBitBuffer=M.QRBitBuffer;
+
+function QRCode(typeNumber, errorCorrectLevel) {
+	this.typeNumber = typeNumber;
+	this.errorCorrectLevel = errorCorrectLevel;
+	this.modules = null;
+	this.moduleCount = 0;
+	this.dataCache = null;
+	this.dataList = [];
+}
+
+QRCode.prototype = {
+	
+	addData : function(data) {
+		var newData = new QR8bitByte(data);
+		this.dataList.push(newData);
+		this.dataCache = null;
+	},
+	
+	isDark : function(row, col) {
+		if (row < 0 || this.moduleCount <= row || col < 0 || this.moduleCount <= col) {
+			throw new Error(row + "," + col);
+		}
+		return this.modules[row][col];
+	},
+
+	getModuleCount : function() {
+		return this.moduleCount;
+	},
+	
+	make : function() {
+		// Calculate automatically typeNumber if provided is < 1
+		if (this.typeNumber < 1 ){
+			var typeNumber = 1;
+			for (typeNumber = 1; typeNumber < 40; typeNumber++) {
+				var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, this.errorCorrectLevel);
+
+				var buffer = new QRBitBuffer();
+				var totalDataCount = 0;
+				for (var i = 0; i < rsBlocks.length; i++) {
+					totalDataCount += rsBlocks[i].dataCount;
+				}
+
+				for (var x = 0; x < this.dataList.length; x++) {
+					var data = this.dataList[x];
+					buffer.put(data.mode, 4);
+					buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+					data.write(buffer);
+				}
+				if (buffer.getLengthInBits() <= totalDataCount * 8)
+					break;
+			}
+			this.typeNumber = typeNumber;
+		}
+		this.makeImpl(false, this.getBestMaskPattern() );
+	},
+	
+	makeImpl : function(test, maskPattern) {
+		
+		this.moduleCount = this.typeNumber * 4 + 17;
+		this.modules = new Array(this.moduleCount);
+		
+		for (var row = 0; row < this.moduleCount; row++) {
+			
+			this.modules[row] = new Array(this.moduleCount);
+			
+			for (var col = 0; col < this.moduleCount; col++) {
+				this.modules[row][col] = null;//(col + row) % 3;
+			}
+		}
+	
+		this.setupPositionProbePattern(0, 0);
+		this.setupPositionProbePattern(this.moduleCount - 7, 0);
+		this.setupPositionProbePattern(0, this.moduleCount - 7);
+		this.setupPositionAdjustPattern();
+		this.setupTimingPattern();
+		this.setupTypeInfo(test, maskPattern);
+		
+		if (this.typeNumber >= 7) {
+			this.setupTypeNumber(test);
+		}
+	
+		if (this.dataCache === null) {
+			this.dataCache = QRCode.createData(this.typeNumber, this.errorCorrectLevel, this.dataList);
+		}
+	
+		this.mapData(this.dataCache, maskPattern);
+	},
+
+	setupPositionProbePattern : function(row, col)  {
+		
+		for (var r = -1; r <= 7; r++) {
+			
+			if (row + r <= -1 || this.moduleCount <= row + r) continue;
+			
+			for (var c = -1; c <= 7; c++) {
+				
+				if (col + c <= -1 || this.moduleCount <= col + c) continue;
+				
+				if ( (0 <= r && r <= 6 && (c === 0 || c === 6) ) || 
+                     (0 <= c && c <= 6 && (r === 0 || r === 6) ) || 
+                     (2 <= r && r <= 4 && 2 <= c && c <= 4) ) {
+					this.modules[row + r][col + c] = true;
+				} else {
+					this.modules[row + r][col + c] = false;
+				}
+			}		
+		}		
+	},
+	
+	getBestMaskPattern : function() {
+	
+		var minLostPoint = 0;
+		var pattern = 0;
+	
+		for (var i = 0; i < 8; i++) {
+			
+			this.makeImpl(true, i);
+	
+			var lostPoint = QRUtil.getLostPoint(this);
+	
+			if (i === 0 || minLostPoint >  lostPoint) {
+				minLostPoint = lostPoint;
+				pattern = i;
+			}
+		}
+	
+		return pattern;
+	},
+	
+	createMovieClip : function(target_mc, instance_name, depth) {
+	
+		var qr_mc = target_mc.createEmptyMovieClip(instance_name, depth);
+		var cs = 1;
+	
+		this.make();
+
+		for (var row = 0; row < this.modules.length; row++) {
+			
+			var y = row * cs;
+			
+			for (var col = 0; col < this.modules[row].length; col++) {
+	
+				var x = col * cs;
+				var dark = this.modules[row][col];
+			
+				if (dark) {
+					qr_mc.beginFill(0, 100);
+					qr_mc.moveTo(x, y);
+					qr_mc.lineTo(x + cs, y);
+					qr_mc.lineTo(x + cs, y + cs);
+					qr_mc.lineTo(x, y + cs);
+					qr_mc.endFill();
+				}
+			}
+		}
+		
+		return qr_mc;
+	},
+
+	setupTimingPattern : function() {
+		
+		for (var r = 8; r < this.moduleCount - 8; r++) {
+			if (this.modules[r][6] !== null) {
+				continue;
+			}
+			this.modules[r][6] = (r % 2 === 0);
+		}
+	
+		for (var c = 8; c < this.moduleCount - 8; c++) {
+			if (this.modules[6][c] !== null) {
+				continue;
+			}
+			this.modules[6][c] = (c % 2 === 0);
+		}
+	},
+	
+	setupPositionAdjustPattern : function() {
+	
+		var pos = QRUtil.getPatternPosition(this.typeNumber);
+		
+		for (var i = 0; i < pos.length; i++) {
+		
+			for (var j = 0; j < pos.length; j++) {
+			
+				var row = pos[i];
+				var col = pos[j];
+				
+				if (this.modules[row][col] !== null) {
+					continue;
+				}
+				
+				for (var r = -2; r <= 2; r++) {
+				
+					for (var c = -2; c <= 2; c++) {
+					
+						if (Math.abs(r) === 2 || 
+                            Math.abs(c) === 2 ||
+                            (r === 0 && c === 0) ) {
+							this.modules[row + r][col + c] = true;
+						} else {
+							this.modules[row + r][col + c] = false;
+						}
+					}
+				}
+			}
+		}
+	},
+	
+	setupTypeNumber : function(test) {
+	
+		var bits = QRUtil.getBCHTypeNumber(this.typeNumber);
+        var mod;
+	
+		for (var i = 0; i < 18; i++) {
+			mod = (!test && ( (bits >> i) & 1) === 1);
+			this.modules[Math.floor(i / 3)][i % 3 + this.moduleCount - 8 - 3] = mod;
+		}
+	
+		for (var x = 0; x < 18; x++) {
+			mod = (!test && ( (bits >> x) & 1) === 1);
+			this.modules[x % 3 + this.moduleCount - 8 - 3][Math.floor(x / 3)] = mod;
+		}
+	},
+	
+	setupTypeInfo : function(test, maskPattern) {
+	
+		var data = (this.errorCorrectLevel << 3) | maskPattern;
+		var bits = QRUtil.getBCHTypeInfo(data);
+        var mod;
+	
+		// vertical		
+		for (var v = 0; v < 15; v++) {
+	
+			mod = (!test && ( (bits >> v) & 1) === 1);
+	
+			if (v < 6) {
+				this.modules[v][8] = mod;
+			} else if (v < 8) {
+				this.modules[v + 1][8] = mod;
+			} else {
+				this.modules[this.moduleCount - 15 + v][8] = mod;
+			}
+		}
+	
+		// horizontal
+		for (var h = 0; h < 15; h++) {
+	
+			mod = (!test && ( (bits >> h) & 1) === 1);
+			
+			if (h < 8) {
+				this.modules[8][this.moduleCount - h - 1] = mod;
+			} else if (h < 9) {
+				this.modules[8][15 - h - 1 + 1] = mod;
+			} else {
+				this.modules[8][15 - h - 1] = mod;
+			}
+		}
+	
+		// fixed module
+		this.modules[this.moduleCount - 8][8] = (!test);
+	
+	},
+	
+	mapData : function(data, maskPattern) {
+		
+		var inc = -1;
+		var row = this.moduleCount - 1;
+		var bitIndex = 7;
+		var byteIndex = 0;
+		
+		for (var col = this.moduleCount - 1; col > 0; col -= 2) {
+	
+			if (col === 6) col--;
+	
+			while (true) {
+	
+				for (var c = 0; c < 2; c++) {
+					
+					if (this.modules[row][col - c] === null) {
+						
+						var dark = false;
+	
+						if (byteIndex < data.length) {
+							dark = ( ( (data[byteIndex] >>> bitIndex) & 1) === 1);
+						}
+	
+						var mask = QRUtil.getMask(maskPattern, row, col - c);
+	
+						if (mask) {
+							dark = !dark;
+						}
+						
+						this.modules[row][col - c] = dark;
+						bitIndex--;
+	
+						if (bitIndex === -1) {
+							byteIndex++;
+							bitIndex = 7;
+						}
+					}
+				}
+								
+				row += inc;
+	
+				if (row < 0 || this.moduleCount <= row) {
+					row -= inc;
+					inc = -inc;
+					break;
+				}
+			}
+		}
+		
+	}
+
+};
+
+QRCode.PAD0 = 0xEC;
+QRCode.PAD1 = 0x11;
+
+QRCode.createData = function(typeNumber, errorCorrectLevel, dataList) {
+	
+	var rsBlocks = QRRSBlock.getRSBlocks(typeNumber, errorCorrectLevel);
+	
+	var buffer = new QRBitBuffer();
+	
+	for (var i = 0; i < dataList.length; i++) {
+		var data = dataList[i];
+		buffer.put(data.mode, 4);
+		buffer.put(data.getLength(), QRUtil.getLengthInBits(data.mode, typeNumber) );
+		data.write(buffer);
+	}
+
+	// calc num max data.
+	var totalDataCount = 0;
+	for (var x = 0; x < rsBlocks.length; x++) {
+		totalDataCount += rsBlocks[x].dataCount;
+	}
+
+	if (buffer.getLengthInBits() > totalDataCount * 8) {
+		throw new Error("code length overflow. (" + 
+            buffer.getLengthInBits() + 
+            ">" +  
+            totalDataCount * 8 + 
+            ")");
+	}
+
+	// end code
+	if (buffer.getLengthInBits() + 4 <= totalDataCount * 8) {
+		buffer.put(0, 4);
+	}
+
+	// padding
+	while (buffer.getLengthInBits() % 8 !== 0) {
+		buffer.putBit(false);
+	}
+
+	// padding
+	while (true) {
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD0, 8);
+		
+		if (buffer.getLengthInBits() >= totalDataCount * 8) {
+			break;
+		}
+		buffer.put(QRCode.PAD1, 8);
+	}
+
+	return QRCode.createBytes(buffer, rsBlocks);
+};
+
+QRCode.createBytes = function(buffer, rsBlocks) {
+
+	var offset = 0;
+	
+	var maxDcCount = 0;
+	var maxEcCount = 0;
+	
+	var dcdata = new Array(rsBlocks.length);
+	var ecdata = new Array(rsBlocks.length);
+	
+	for (var r = 0; r < rsBlocks.length; r++) {
+
+		var dcCount = rsBlocks[r].dataCount;
+		var ecCount = rsBlocks[r].totalCount - dcCount;
+
+		maxDcCount = Math.max(maxDcCount, dcCount);
+		maxEcCount = Math.max(maxEcCount, ecCount);
+		
+		dcdata[r] = new Array(dcCount);
+		
+		for (var i = 0; i < dcdata[r].length; i++) {
+			dcdata[r][i] = 0xff & buffer.buffer[i + offset];
+		}
+		offset += dcCount;
+		
+		var rsPoly = QRUtil.getErrorCorrectPolynomial(ecCount);
+		var rawPoly = new QRPolynomial(dcdata[r], rsPoly.getLength() - 1);
+
+		var modPoly = rawPoly.mod(rsPoly);
+		ecdata[r] = new Array(rsPoly.getLength() - 1);
+		for (var x = 0; x < ecdata[r].length; x++) {
+            var modIndex = x + modPoly.getLength() - ecdata[r].length;
+			ecdata[r][x] = (modIndex >= 0)? modPoly.get(modIndex) : 0;
+		}
+
+	}
+	
+	var totalCodeCount = 0;
+	for (var y = 0; y < rsBlocks.length; y++) {
+		totalCodeCount += rsBlocks[y].totalCount;
+	}
+
+	var data = new Array(totalCodeCount);
+	var index = 0;
+
+	for (var z = 0; z < maxDcCount; z++) {
+		for (var s = 0; s < rsBlocks.length; s++) {
+			if (z < dcdata[s].length) {
+				data[index++] = dcdata[s][z];
+			}
+		}
+	}
+
+	for (var xx = 0; xx < maxEcCount; xx++) {
+		for (var t = 0; t < rsBlocks.length; t++) {
+			if (xx < ecdata[t].length) {
+				data[index++] = ecdata[t][xx];
+			}
+		}
+	}
+
+	return data;
+
+};
+
+M.index = QRCode;
+
+})();
+
+const f=(id,v)=>id+String(v.length).padStart(2,'0')+v;
+const crc=s=>{let c=65535;for(let i=0;i<s.length;i++){c^=s.charCodeAt(i)<<8;for(let k=0;k<8;k++)c=(c&32768?(c<<1)^4129:c<<1)&65535}return c.toString(16).toUpperCase().padStart(4,'0')};
+return(bin,acc,amt,info)=>{let s=f('00','01')+f('01','12')+f('38',f('00','A000000727')+f('01',f('00',bin)+f('01',acc))+f('02','QRIBFTTA'))+f('53','704')+f('54',String(amt))+f('58','VN')+f('62',f('08',info))+'6304';s+=crc(s);
+const q=new M.index(-1,M.QRErrorCorrectLevel.M);q.addData(s);q.make();const n=q.getModuleCount();let p='';
+for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(q.isDark(y,x))p+='M'+(x+4)+' '+(y+4)+'h1v1h-1z';
+return`<svg viewBox="0 0 ${n+8} ${n+8}" role="img" aria-label="VietQR" shape-rendering="crispEdges" style="display:block;width:100%;max-width:240px;height:auto;margin:auto;background:#fff;border-radius:8px;stroke:none"><path d="${p}" fill="#000" stroke="none"/></svg>`}})();
+</script>
 <script>
 // Đăng ký thuê tài khoản: OTP mô phỏng, VietQR, duyệt đơn
 {const BK='970436 Vietcombank,970415 VietinBank,970418 BIDV,970405 Agribank,970422 MB Bank,970407 Techcombank,970416 ACB,970432 VPBank,970423 TPBank,970403 Sacombank,970437 HDBank,970441 VIB,970443 SHB,970431 Eximbank,970426 MSB,970448 OCB,970449 LPBank,970440 SeABank,970429 SCB,970425 ABBANK,970428 Nam A Bank,970430 PGBank,970427 VietABank,970409 Bac A Bank,970412 PVcomBank,970419 NCB,970438 BaoViet Bank,970452 KienlongBank,970433 VietBank,970454 BVBank,970400 Saigonbank,970406 Vikki (DongA),970414 MBV (OceanBank),970408 GPBank,970444 CBBank,970446 Co-opBank,970424 Shinhan,970457 Woori,970458 UOB,970439 Public Bank,970442 Hong Leong,970410 Standard Chartered,458761 HSBC,422589 CIMB,668888 KBank,970434 Indovina,970421 VRB,546034 CAKE,546035 Ubank,963388 Timo,971005 Viettel Money,971011 VNPT Money'.split(',').map(x=>[x.slice(0,6),x.slice(7)]);
-const P=S.pay=S.pay||{bank:'970436',acc:'',name:'',sec:300,plans:[['1 tháng',30,200000],['6 tháng',180,1000000],['12 tháng',365,1800000]]};S.orders=S.orders||[];save();
+const P=S.pay=S.pay||{bank:'970436',acc:'',name:'',sec:300,plans:[['1 tháng',30,200000],['6 tháng',180,1000000],['12 tháng',365,1800000]]};S.orders=S.orders||[];
+// Tài khoản nhận tiền mặc định cho máy chưa cài
+if(!P.acc)Object.assign(P,{bank:'970407',acc:'99999999983868',name:'PHAM VAN HOA'});save();
 const money=n=>num(n)+'đ',bn=b=>(BK.find(x=>x[0]===b)||[b,b])[1],fl=(l,n,x)=>`<label class="fl">${l}<input name="${n}" ${x} required></label>`;
 let otp='',who='',t1,t2,tq;
 A.signup=()=>{otp='';clearInterval(t1);clearTimeout(t2);modal('Đăng ký tài khoản MDM',fl('Email','email','type="email" autocomplete="email"')+fl('Số điện thoại','tel','type="tel" inputmode="tel"')+fl('Mật khẩu (từ 8 ký tự)','pw','type="password" minlength="6" autocomplete="new-password"')+`<label class="fl">Thời hạn thuê<select name="plan">${P.plans.map((p,i)=>`<option value="${i}">${esc(L(p[0]))} — ${money(p[2])}</option>`).join('')}</select></label>`+fl('Mã OTP','otp','inputmode="numeric" maxlength="6" autocomplete="one-time-code"')+'<button type="button" class="btn" data-act="getotp">Lấy mã</button><p class="mu" id="otpbox"></p>','Đăng ký',submit)};
@@ -1105,11 +2378,14 @@ function submit(d){const em=d.email.trim().toLowerCase(),er=valid(em,d.tel.trim(
 if(d.pw.length<6){toast('Mật khẩu cần ít nhất 6 ký tự.',1);return false}
 if(!otp||em!==who||d.otp.trim()!==otp){toast('Mã OTP không đúng.',1);return false}
 const p=P.plans[d.plan];S.orders=S.orders.filter(o=>!(o.email===em&&o.st!=='ok'));
-const o={code:'MDM'+Date.now().toString(36).slice(-4).toUpperCase()+Math.floor(10+Math.random()*90),email:em,tel:d.tel.trim(),ph:h(d.pw),plan:p[0],days:p[1],q:unit(p)[0],u:unit(p)[1],amt:p[2],t:Date.now(),st:'wait'};S.orders.unshift(o);log('Đơn đăng ký mới '+o.code+' '+em);save();otp='';showQR(o);return false}
+const o={code:'MDM'+Date.now().toString(36).slice(-4).toUpperCase()+Math.floor(10+Math.random()*90),email:em,tel:d.tel.trim(),ph:h(d.pw),plan:p[0],days:p[1],q:unit(p)[0],u:unit(p)[1],amt:p[2],t:Date.now(),st:'wait'};S.orders.unshift(o);log('Đơn đăng ký mới '+o.code+' '+em);save();otp='';openPay(o);return false}
+function openPay(o){const a=document.activeElement;if(a&&a.blur)a.blur();const top=()=>{window.scrollTo(0,0);document.body.scrollTop=0};
+try{showQR(o);const b=$('#modal .ma .pri');if(b){b.disabled=true;setTimeout(()=>b.disabled=false,600)}}catch(x){toast('Lỗi mở thanh toán: '+x.message,1)}
+top();setTimeout(top,350)}
 function paidNotice(code){modal('Đã ghi nhận thanh toán',`<div style="text-align:center"><svg class="pay-ic" viewBox="0 0 120 100" width="132" height="110" aria-hidden="true"><circle cx="58" cy="50" r="46" fill="var(--greenbg)"/><rect x="24" y="28" width="66" height="44" rx="8" fill="#3563c4"/><path d="M24 40h66" stroke="#1e3a8a" stroke-width="9"/><path d="M33 58h18M33 65h11" stroke="#fff" stroke-width="3" stroke-linecap="round"/><g class="pay-ok"><circle cx="87" cy="70" r="19" fill="#16a34a" stroke="var(--surface)" stroke-width="4"/><path d="M78 70l6 6 12-12" fill="none" stroke="#fff" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/></g></svg><p><b>Vui lòng liên hệ Admin để xác nhận tài khoản.</b></p><p class="mu">Tài khoản chỉ đăng nhập được sau khi Admin duyệt.</p></div><div class="rc-row"><span class="mu">Mã đơn hàng</span><b>${esc(code)}</b></div><div class="rc-row"><span class="mu">Zalo</span><a href="https://zalo.me/0869719516" target="_blank" rel="noopener"><b>0869 719 516</b></a></div><div class="rc-row"><span class="mu">Email</span><a href="mailto:phamvanhoaprogrammer@gmail.com" style="overflow-wrap:anywhere"><b>phamvanhoaprogrammer@gmail.com</b></a></div>`,'Đã hiểu',()=>{});$('#modal .ma [data-act=close]').hidden=true}
-function showQR(o){if(!P.acc){modal('Thanh toán',`<p>Đơn <b>${o.code}</b> (${money(o.amt)}) đã được ghi nhận.</p><p class="mu">Admin chưa cài tài khoản nhận tiền. Vui lòng liên hệ Admin để thanh toán.</p>`,'Đóng',()=>{});return}const url=`https://img.vietqr.io/image/${P.bank}-${encodeURIComponent(P.acc)}-compact2.png?amount=${o.amt}&addInfo=${o.code}&accountName=${encodeURIComponent(P.name)}`;
+function showQR(o){if(!P.acc){modal('Thanh toán',`<p>Đơn <b>${o.code}</b> (${money(o.amt)}) đã được ghi nhận.</p><p class="mu">Admin chưa cài tài khoản nhận tiền. Vui lòng liên hệ Admin để thanh toán.</p>`,'Đóng',()=>{});return}
 const cp=v=>`<button type="button" class="pv-cp" data-cp="${esc(v)}">Sao chép</button>`,row=(l,v,c)=>`<div class="pv-row"><span>${l}</span><b>${esc(v)}</b>${c?cp(c):''}</div>`;
-modal('Thanh toán VietQR',pvSteps(['Đăng ký','Chuyển khoản','Admin duyệt'],1)+`<div class="pv-pay"><span>Số tiền</span><strong>${money(o.amt)}</strong>${cp(o.amt)}</div><div class="qr"><img src="${url}" alt="VietQR" onerror="this.replaceWith('Không tải được mã QR, hãy chuyển khoản theo thông tin dưới.')"><p><span>Mã QR hết hạn sau</span> <b id="qrt"></b></p></div><div class="pv-box">`+row('Ngân hàng',bn(P.bank))+row('Số tài khoản',P.acc,P.acc)+row('Chủ tài khoản',P.name)+row('Mã đơn hàng',o.code,o.code)+`</div><p class="pv-note">Giữ đúng mã đơn hàng trong nội dung chuyển khoản.</p>`,'Tôi đã chuyển khoản',()=>{if(o.st==='wait'){o.st='paid';save();toast('Đã gửi đơn, chờ quản trị duyệt');setTimeout(()=>paidNotice(o.code),0)}});
+modal('Thanh toán VietQR',pvSteps(['Đăng ký','Chuyển khoản','Admin duyệt'],1)+`<div class="pv-pay"><span>Số tiền</span><strong>${money(o.amt)}</strong>${cp(o.amt)}</div><div class="qr">${vietQR(P.bank,P.acc,o.amt,o.code)}<p><span>Mã QR hết hạn sau</span> <b id="qrt"></b></p></div><div class="pv-box">`+row('Ngân hàng',bn(P.bank))+row('Số tài khoản',P.acc,P.acc)+row('Chủ tài khoản',P.name)+row('Mã đơn hàng',o.code,o.code)+`</div><p class="pv-note">Giữ đúng mã đơn hàng trong nội dung chuyển khoản.</p>`,'Tôi đã chuyển khoản',()=>{if(o.st==='wait'){o.st='paid';save();toast('Đã gửi đơn, chờ quản trị duyệt');setTimeout(()=>paidNotice(o.code),0)}});
 const end=Date.now()+P.sec*1000;clearInterval(tq);const tick=()=>{const e=$('#qrt'),s=Math.max(0,Math.round((end-Date.now())/1000));if(!e||$('#modal').hidden)return clearInterval(tq);e.textContent=String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0');if(!s){clearInterval(tq);$('#modal .qr').textContent='Mã QR đã hết hạn, hãy đăng ký lại.';$('#modal .ma .pri').disabled=true}};tick();tq=setInterval(tick,1000)}
 const UN={h:'giờ',d:'ngày',m:'tháng',y:'năm'},DY={h:1/24,d:1,m:30,y:365},L=t=>LG==='vi'?t:tr(t);
 const unit=p=>p[4]?[p[3],p[4]]:p[1]%365===0?[p[1]/365,'y']:p[1]%30===0?[p[1]/30,'m']:[p[1],'d'];
@@ -1120,7 +2396,7 @@ setInterval(()=>{const u=me();if(u&&u.exp<Date.now()&&!adm()){gate();toast('Tài
 const ST={wait:'Chờ thanh toán',paid:'Chờ duyệt',ok:'Đã duyệt',no:'Từ chối'};
 V.orders=()=>!adm()?'':head('Đơn đăng ký','')+`<div class="card">${S.orders.map(o=>`<div class="row"><div class="tx"><b>${o.code} · ${esc(o.email)}</b><small>${esc(o.tel)} · ${esc(o.plan)} · ${money(o.amt)} · ${fullT(o.t)}</small></div><span class="tag ${o.st==='ok'?'ok':'wt'}">${ST[o.st]}</span>${o.st==='wait'||o.st==='paid'?`<button class="btn pri" data-act="ordok" data-id="${o.code}">Duyệt</button><button class="btn" data-act="ordno" data-id="${o.code}">Từ chối</button>`:''}</div>`).join('')||'<div class="empty">Chưa có đơn nào.</div>'}</div>`;
 const find=e=>adm()&&S.orders.find(o=>o.code===e.dataset.id&&(o.st==='wait'||o.st==='paid'));
-A.ordok=e=>{const o=find(e);if(!o)return;ask('Xác nhận đã nhận '+money(o.amt)+' cho đơn '+o.code+'?','Duyệt',()=>{if(o.type==='top'){const u=S.users.find(v=>v.id===o.uid);if(!u)return toast('Không tìm thấy tài khoản.',1);u.credit=(u.credit||0)+o.n;(S.tx=S.tx||[]).unshift({t:Date.now(),msg:'Nạp tín dụng',amt:o.n,uid:u.id});o.st='ok';log('Duyệt nạp '+o.code);commit();return toast('Đã cộng tín dụng')}if(S.users.some(u=>u.email.toLowerCase()===o.email))return toast('Email này đã có tài khoản.',1);S.users.push({id:++S.nid,name:o.email.split('@')[0],email:o.email,tel:o.tel,credit:0,role:'Nhân viên',ph:o.ph,t:Date.now(),exp:expiry(o)});o.st='ok';log('Duyệt đơn '+o.code+' '+o.email);commit();toast('Đã duyệt đơn')})};
+A.ordok=e=>{const o=find(e);if(!o)return;askNote('Xác nhận đã nhận '+money(o.amt)+' cho đơn '+o.code+'?','Duyệt',note=>{if(note)o.note=note;if(o.type==='top'){const u=S.users.find(v=>v.id===o.uid);if(!u)return toast('Không tìm thấy tài khoản.',1);u.credit=(u.credit||0)+o.n;(S.tx=S.tx||[]).unshift({t:Date.now(),msg:'Nạp tín dụng',note,amt:o.n,uid:u.id});o.st='ok';log('Duyệt nạp '+o.code);commit();return toast('Đã cộng tín dụng')}if(S.users.some(u=>u.email.toLowerCase()===o.email))return toast('Email này đã có tài khoản.',1);S.users.push({id:++S.nid,name:o.email.split('@')[0],email:o.email,tel:o.tel,credit:0,role:'Nhân viên',ph:o.ph,t:Date.now(),exp:expiry(o)});o.st='ok';log('Duyệt đơn '+o.code+' '+o.email);commit();toast('Đã duyệt đơn')})};
 A.mytop=()=>modal('Nạp tín dụng',`<label class="fl">Số tín dụng (1 = ${num(RATE)}đ)<input name="amt" type="number" inputmode="numeric" min="${minTop()}" step="1" value="${minTop()}" required></label>`,'Thanh toán',d=>{const n=Number(d.amt),u=me();if(!u)return;if(!Number.isSafeInteger(n)||n<minTop()){toast('Nạp tối thiểu '+num(minTop())+' tín dụng.',1);return false}
 const o={type:'top',uid:u.id,n,code:'NAP'+Date.now().toString(36).slice(-6).toUpperCase(),email:u.email.toLowerCase(),tel:u.tel||'',plan:'Nạp '+num(n)+' tín dụng',amt:n*RATE,t:Date.now(),st:'wait'};S.orders.unshift(o);log('Yêu cầu nạp '+o.code);save();showQR(o);return false});
 A.ordno=e=>{const o=find(e);if(!o)return;o.st='no';log('Từ chối đơn '+o.code);commit()};
@@ -1284,7 +2560,7 @@ const find=b=>adm()&&S.orders.find(o=>o.code===b.dataset.id&&grp(o)==='wait');
 V.orders=()=>{if(!adm())return'';const all=S.orders||[],tabs=[['','Tất cả'],['wait','Đang xử lý'],['ok','Đã duyệt'],['no','Từ chối']];
  const list=all.filter(o=>!OF||grp(o)===OF);
  return head('Đơn đăng ký','Duyệt đơn thuê tài khoản')+`<div class="od-tabs">${tabs.map(([k,t])=>`<button type="button" class="btn${OF===k?' pri':''}" data-act="odf" data-k="${k}">${t} (${all.filter(o=>!k||grp(o)===k).length})</button>`).join('')}</div>`+(list.map(o=>{const g=grp(o),u=g==='ok'&&!o.type&&S.users.find(u=>u.email.toLowerCase()===o.email);
- return`<div class="card od ${g}"><span class="bdg ${g}">${g==='ok'?'✓ Đã duyệt thành công':g==='no'?'✕ Từ chối':'<i class="spin"></i>Đang xử lý'}</span><p><b>${esc(o.email)}</b></p><p class="mu">${esc(o.code)} · ${esc(o.tel)}<br>${esc(o.plan)} · ${vnd(o.amt)} · ${when(o.t)}</p>${g==='wait'?`<p class="mu">${o.st==='paid'?'Khách báo đã chuyển khoản':'Chưa xác nhận thanh toán'}</p><div class="od-acts"><button class="btn pri" data-act="ordok" data-id="${esc(o.code)}">✓ Duyệt</button><button class="btn" style="color:var(--red)" data-act="ordno" data-id="${esc(o.code)}">✕ Từ chối</button></div>`:g==='no'?`<p style="color:var(--red)"><b>Lý do:</b> ${esc(o.why||'Không ghi lý do')}</p>`:u?`<p>${state(u.exp)} Còn lại: ${cd(u.exp)}</p>`:o.type?'<p class="mu">Đã cộng tín dụng.</p>':'<p class="mu">Tài khoản đã bị xóa.</p>'}</div>`}).join('')||'<div class="card"><div class="empty">Chưa có đơn nào.</div></div>')};
+ return`<div class="card od ${g}"><span class="bdg ${g}">${g==='ok'?'✓ Đã duyệt thành công':g==='no'?'✕ Từ chối':'<i class="spin"></i>Đang xử lý'}</span><p><b>${esc(o.email)}</b></p><p class="mu">${esc(o.code)} · ${esc(o.tel)}<br>${esc(o.plan)} · ${vnd(o.amt)} · ${when(o.t)}${noteOf(o)}</p>${g==='wait'?`<p class="mu">${o.st==='paid'?'Khách báo đã chuyển khoản':'Chưa xác nhận thanh toán'}</p><div class="od-acts"><button class="btn pri" data-act="ordok" data-id="${esc(o.code)}">✓ Duyệt</button><button class="btn" style="color:var(--red)" data-act="ordno" data-id="${esc(o.code)}">✕ Từ chối</button></div>`:g==='no'?`<p style="color:var(--red)"><b>Lý do:</b> ${esc(o.why||'Không ghi lý do')}</p>`:u?`<p>${state(u.exp)} Còn lại: ${cd(u.exp)}</p>`:o.type?'<p class="mu">Đã cộng tín dụng.</p>':'<p class="mu">Tài khoản đã bị xóa.</p>'}</div>`}).join('')||'<div class="card"><div class="empty">Chưa có đơn nào.</div></div>')};
 A.odf=b=>{OF=b.dataset.k;view()};
 A.ordno=b=>{const o=find(b);if(!o)return;modal('Từ chối đơn '+o.code,'<label class="fl">Lý do từ chối<textarea name="why" required maxlength="200" rows="3" placeholder="Ví dụ: chưa nhận được tiền"></textarea></label>','Từ chối',d=>{const why=d.why.trim();if(!why)return false;o.st='no';o.why=why;log('Từ chối đơn '+o.code+': '+why);commit();toast('Đã từ chối đơn')})};
 const base=V.users;V.users=(...a)=>{const acc=adm()?S.users.filter(u=>u.exp&&u.role!=='Quản trị'):[];return(acc.length?`<div class="card pad" style="margin-bottom:14px"><h3>Thời hạn tài khoản thuê</h3>${acc.map(u=>`<div class="acc-r"><b style="overflow-wrap:anywhere">${esc(u.email)}</b><span>${state(u.exp)} ${cd(u.exp)}</span></div>`).join('')}</div>`:'')+base(...a)};
