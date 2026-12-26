@@ -703,9 +703,9 @@ const pending=d=>Object.values(d.rs).filter(r=>r.on!==r.ap||ak(r)).length+(d.los
 const secAgo=t=>{const s=Math.max(0,Math.floor((Date.now()-t)/1e3));return s<60?s+' giây trước':s<3600?Math.floor(s/60)+' phút trước':Math.floor(s/3600)+' giờ trước'};
 const rname=(d,k)=>{const r=RS.find(x=>x[0]===k);return r?r[1]:(S.profiles.find(p=>'p'+p.id===k)||{}).name||k};
 function uid(){const h=n=>Array.from({length:n},()=>Math.floor(Math.random()*16).toString(16)).join('');return h(8)+'-'+h(4)+'-4'+h(3)+'-a'+h(3)+'-'+h(12)}
-function cmdOK(d){const s=stOf(d);if(s==='left'){toast('Thiết bị đã rời MDM, không gửi được lệnh.',1);return 0}if(s==='expired'){toast('Thiết bị đã hết hạn, hãy gia hạn để gửi lệnh.',1);return 0}return 1}
+function cmdOK(d){if(window.SRV&&SRV.down(d)){SRV.deny(d);return 0}const s=stOf(d);if(s==='left'){toast('Thiết bị đã rời MDM, không gửi được lệnh.',1);return 0}if(s==='expired'){toast('Thiết bị đã hết hạn, hãy gia hạn để gửi lệnh.',1);return 0}return 1}
 function cmd(d,title){const id=uid();d.cl.unshift({t:Date.now(),msg:title,id});d.cl.length=Math.min(d.cl.length,100);if(!d.pend)d.pend=Date.now();log(title+': '+dn(d));toast(title+'\nMã lệnh: '+id)}
-function checkin(d,auto){ds(d);if(stOf(d)!=='active'){if(!auto)toast('Thiết bị không phản hồi, chưa checkin được.',1);return}const n=Date.now();Object.values(d.rs).forEach(r=>{if(r.on!==r.ap||ak(r)){r.ap=r.on;r.t=n;r.apApps=r.apps?r.apps.slice():null}});d.lost.ap=d.lost.on;if(d.wpP!=null){d.wp=d.wpP;d.wpP=null}d.sync=n;d.pend=0;d.cl.unshift({t:n,msg:'Thiết bị checkin',id:''});save();if(route()==='device')view();if(!auto)toast('Đã checkin thiết bị')}
+function checkin(d,auto){if(window.SRV&&SRV.down(d))return;ds(d);if(stOf(d)!=='active'){if(!auto)toast('Thiết bị không phản hồi, chưa checkin được.',1);return}const n=Date.now();Object.values(d.rs).forEach(r=>{if(r.on!==r.ap||ak(r)){r.ap=r.on;r.t=n;r.apApps=r.apps?r.apps.slice():null}});d.lost.ap=d.lost.on;if(d.wpP!=null){d.wp=d.wpP;d.wpP=null}d.sync=n;d.pend=0;d.cl.unshift({t:n,msg:'Thiết bị checkin',id:''});save();if(route()==='device')view();if(!auto)toast('Đã checkin thiết bị')}
 const APPS=[['Cài đặt','⚙️'],['Điện thoại','📞'],['Zalo','💬'],['Safari','🧭'],['Tin nhắn','💬'],['Camera','📷'],['Ảnh','🌸'],['App Store','🅰️'],['FaceTime','📹'],['Bản đồ','🗺️'],['Đồng hồ','🕒'],['Ghi chú','📝'],['Lịch','📅'],['Mail','✉️'],['Sức khỏe','❤️'],['Nhạc','🎵']];
 const ak=r=>JSON.stringify(r.apps||null)!==JSON.stringify(r.apApps||null);
 function setR(d,k,on){ds(d);if(!cmdOK(d)){view();return}const r=d.rs[k]||(d.rs[k]={on:false,ap:false,t:0});if(r.on===on&&!(k==='applock'&&on&&r.apps)){view();return toast('Chức năng đã ở trạng thái này.')}r.on=on;if(k==='applock')r.apps=null;cmd(d,k==='applock'?(on?'Khóa toàn bộ app':'Mở khóa app'):(on?'Bật ':'Tắt ')+rname(d,k));commit()}
@@ -838,7 +838,7 @@ Air|18,4|3260 3516 3518 3517
 Duo|19,4|3447 3719 3721 3720`.split('\n').map(x=>{const[n,c,m]=x.split('|');return[n?'iPhone '+n:'iPhone (đời đầu)',c.split(' ').map(v=>'iPhone'+v).join(' / '),m.split(' ').map(v=>'A'+v).join(', ')]});
 const maxOf=v=>String(v??'').trim()===''?null:Math.max(0,Math.floor(+v)||0);
 const devFull=()=>{const u=me();if(!u||u.maxdev==null||S.devices.filter(d=>d.uid===u.id).length<u.maxdev)return false;toast('Tài khoản đã đạt giới hạn '+u.maxdev+' thiết bị. Liên hệ Admin để tăng thêm.',1);return true};
-function reg(){if(devFull())return;modal('Đăng ký thiết bị',`<p role="note" style="margin-bottom:12px;padding:10px 12px;border:1px solid var(--blue);border-radius:10px;font-weight:600">Bắt buộc điền đầy đủ tất cả các mục (*) để đăng ký thiết bị.</p><label class="fl">Loại thiết bị (chọn bên dưới hoặc nhập tay) *<input name="model" id="md" maxlength="50" autocomplete="off" placeholder="Gõ tên máy hoặc mã máy" required></label><div class="bl">${IPH.map(m=>`<button type="button" data-m="${m[0]}"><b>${m[0]}</b><small>${m[1]}<br>${m[2]}</small></button>`).join('')}<p class="mu" id="mn" hidden>Không có trong danh sách. Máy sẽ được thêm theo tên bạn nhập.</p></div><label class="fl">Mã máy (tự điền, có thể sửa) *<input name="mcode" required id="mc" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="Nhập mã máy"></label><label class="fl">Chủ sở hữu *<input name="owner" required autocomplete="off"></label><label class="fl">Số serial (10–12 ký tự) *<input name="sn" required autocomplete="off" autocapitalize="characters"></label><label class="fl">IMEI 1 *<input name="imei1" required inputmode="numeric" autocomplete="off" placeholder="15 chữ số"></label><label class="fl">IMEI 2 *<input name="imei2" required inputmode="numeric" autocomplete="off" placeholder="15 chữ số"></label><label class="fl">Số máy (số điện thoại SIM) *<input name="phone" required inputmode="tel" autocomplete="off" placeholder="Ví dụ: 0901234567"></label><label class="fl">ICCID *<input name="iccid" required inputmode="numeric" autocomplete="off" placeholder="18–22 chữ số"></label>`,'Đăng ký (−1 tín dụng)',d=>{if(['model','mcode','owner','sn','imei1','imei2','phone','iccid'].some(k=>!String(d[k]||'').trim())){toast('Vui lòng điền đầy đủ tất cả các mục.',1);return false}const model=d.model.trim(),owner=d.owner.trim(),s=d.sn.trim().toUpperCase();
+function reg(){if(devFull())return;modal('Đăng ký thiết bị',`<p role="note" style="margin-bottom:12px;padding:10px 12px;border:1px solid var(--blue);border-radius:10px;font-weight:600">Bắt buộc điền đầy đủ tất cả các mục (*) để đăng ký thiết bị.</p><label class="fl">Mã kết nối máy chủ *<input name="srv" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="SV-XXXX-XXXX (do Admin cấp)"></label><label class="fl">Loại thiết bị (chọn bên dưới hoặc nhập tay) *<input name="model" id="md" maxlength="50" autocomplete="off" placeholder="Gõ tên máy hoặc mã máy" required></label><div class="bl">${IPH.map(m=>`<button type="button" data-m="${m[0]}"><b>${m[0]}</b><small>${m[1]}<br>${m[2]}</small></button>`).join('')}<p class="mu" id="mn" hidden>Không có trong danh sách. Máy sẽ được thêm theo tên bạn nhập.</p></div><label class="fl">Mã máy (tự điền, có thể sửa) *<input name="mcode" required id="mc" maxlength="40" autocomplete="off" autocapitalize="none" placeholder="Nhập mã máy"></label><label class="fl">Chủ sở hữu *<input name="owner" required autocomplete="off"></label><label class="fl">Số serial (10–12 ký tự) *<input name="sn" required autocomplete="off" autocapitalize="characters"></label><label class="fl">IMEI 1 *<input name="imei1" required inputmode="numeric" autocomplete="off" placeholder="15 chữ số"></label><label class="fl">IMEI 2 *<input name="imei2" required inputmode="numeric" autocomplete="off" placeholder="15 chữ số"></label><label class="fl">Số máy (số điện thoại SIM) *<input name="phone" required inputmode="tel" autocomplete="off" placeholder="Ví dụ: 0901234567"></label><label class="fl">ICCID *<input name="iccid" required inputmode="numeric" autocomplete="off" placeholder="18–22 chữ số"></label>`,'Đăng ký (−1 tín dụng)',d=>{if(['model','mcode','owner','sn','imei1','imei2','phone','iccid'].some(k=>!String(d[k]||'').trim())){toast('Vui lòng điền đầy đủ tất cả các mục.',1);return false}const model=d.model.trim(),owner=d.owner.trim(),s=d.sn.trim().toUpperCase();
 if(!model||!owner){toast('Nhập loại thiết bị và chủ sở hữu.',1);return false}
 if(!/^[A-Z0-9]{10,12}$/.test(s)){toast('Số serial phải gồm 10–12 chữ và số.',1);return false}
 if(S.devices.some(v=>v.sn===s)){toast('Serial này đã được đăng ký.',1);return false}
@@ -849,7 +849,7 @@ if([x.imei1,x.imei2].some(v=>v&&S.devices.some(o=>o.imei1===v||o.imei2===v))){to
 if(x.phone&&!/^\+?\d{8,15}$/.test(x.phone)){toast('Số máy không hợp lệ.',1);return false}
 if(x.iccid&&!/^\d{18,22}F?$/i.test(x.iccid)){toast('ICCID phải gồm 18–22 chữ số.',1);return false}
 if(devFull()||!spend(1,'Đăng ký '+model))return false;
-S.devices.push({...x,uid:S.me,id:++S.nid,model,code:d.mcode.trim(),owner,sn:s,status:'active',exp:Date.now()+30*DAY,t:Date.now()});log('Đăng ký thiết bị '+model+' — '+owner);F.q='';F.st='';commit();toast('Đã đăng ký thiết bị')})}
+S.devices.push({...x,uid:S.me,id:++S.nid,model,code:d.mcode.trim(),owner,sn:s,status:'active',exp:Date.now()+30*DAY,t:Date.now()});log('Đăng ký thiết bị '+model+' — '+owner);F.q='';F.st='';commit();toast('Đã đăng ký thiết bị')});window.SRV&&SRV.hook()}
 $('#modal').addEventListener('input',e=>{if(e.target.id!=='md')return;const k=v=>v.toLowerCase().replace(/\s|iphone/g,''),q=k(e.target.value);let n=0,code='';
 document.querySelectorAll('.bl [data-m]').forEach(b=>{const m=IPH.find(x=>x[0]===b.dataset.m);b.hidden=!(k(m[0]).includes(q)||(m[1]+', '+m[2]).toLowerCase().includes(e.target.value.trim().toLowerCase()));if(!b.hidden)n++;if(k(m[0])===q)code=m[1]});$('#mn').hidden=n>0;$('#mc').value=code});
 $('#modal').addEventListener('click',e=>{const b=e.target.closest('[data-m]');if(!b)return;const m=IPH.find(x=>x[0]===b.dataset.m);$('#md').value=m[0];$('#mc').value=m[1];document.querySelectorAll('.bl [data-m]').forEach(x=>x.classList.toggle('on',x===b));b.parentElement.hidden=true;document.activeElement.blur()});
@@ -858,9 +858,9 @@ $('#modal').addEventListener('click',openList);$('#modal').addEventListener('inp
 const A={
 close:()=>$('#modal').hidden=true,
 switchacct:()=>A.logout(),
-logout:()=>{if($('#bye'))return;log(me().name+' đăng xuất');S.me=null;save();
-const o=document.createElement('div');o.id='bye';o.setAttribute('role','status');o.innerHTML='<div><i></i><b>Đang đăng xuất…</b></div>';document.body.appendChild(o);document.activeElement.blur();
-setTimeout(()=>{history.replaceState(null,'',location.pathname+location.search);location.reload()},150)},
+logout:e=>{if(!S.me)return;log(me().name+' đăng xuất');S.me=null;save();
+const t=e&&e.querySelector?e:null;if(t)t.insertAdjacentHTML('afterbegin','<i class="sv-sp"></i> ');else toast('Đang đăng xuất…');document.activeElement.blur();
+setTimeout(()=>{history.replaceState(null,'',location.pathname+location.search);location.reload()},1200)},
 checkin:e=>checkin(ds(dev(e.dataset.id)),false),
 menu:e=>{const m=e.nextElementSibling,o=!m.hidden;document.querySelectorAll('.dm').forEach(x=>x.hidden=true);m.hidden=o},
 tab:e=>{F.tab=e.dataset.t;view()},
@@ -964,7 +964,7 @@ if(!u){er.textContent=(S.orders||[]).some(o=>o.email===em&&o.st!=='ok'&&o.st!=='
 if(S.maint&&u.role!=='Quản trị'){er.textContent='Hệ thống đang bảo trì, vui lòng quay lại sau.';return}
 try{if($('#lrem').checked)localStorage.setItem(EK,em);else localStorage.removeItem(EK)}catch(x){}
 try{if(window.PasswordCredential){if($('#lrem').checked)navigator.credentials.store(new PasswordCredential({id:em,password:pw,name:u.name})).catch(()=>{});else navigator.credentials.preventSilentAccess()}}catch(x){}
-saveAcct(u);$('#lpw').value='';$('#lerr').textContent='';S.me=u.id;log(u.name+' đăng nhập');commit()},50)};
+saveAcct(u);$('#lpw').value='';$('#lerr').textContent='';S.me=u.id;log(u.name+' đăng nhập');commit()},1500)};
 $('#leye').onclick=()=>{const i=$('#lpw'),on=i.type==='password';i.type=on?'text':'password';$('#leye').setAttribute('aria-pressed',on);$('#leye').setAttribute('aria-label',on?'Ẩn mật khẩu':'Hiện mật khẩu');i.focus()};
 $('#lpw').addEventListener('keyup',e=>{$('#lcaps').hidden=!(e.getModifierState&&e.getModifierState('CapsLock'))});
 $('#lpw').addEventListener('blur',()=>{$('#lcaps').hidden=true});
@@ -2515,9 +2515,9 @@ const reg=A.reg;A.reg=e=>{if(adm()||e?.classList?.contains('fxlk'))return reg(e)
 modal('Nhập mã đăng ký thiết bị','<p class="mu" style="margin-bottom:12px">Liên hệ quản trị viên để được cấp mã. Mỗi mã dùng cho 1 thiết bị.</p><label class="fl">Mã đăng ký<input name="key" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="MDM-XXXX-XXXX-XXXX"></label>','Tiếp tục',v=>{const k=S.keys.find(x=>x.code===String(v.key||'').trim().toUpperCase());if(!k){toast('Mã không đúng.',1);return false}if(k.used){toast('Mã này đã được sử dụng.',1);return false}setTimeout(()=>openReg(e,k.code),60)})};
 const openReg=(e,code)=>{const old=$('#modal form');reg(e);const f=$('#modal form');if(!f||f===old||$('#modal').hidden)return;
 $('.ma',f).insertAdjacentHTML('beforebegin','<label class="fl">Mã đăng ký<input name="key" readonly></label>');f.elements.key.value=code;
-const next=f.onsubmit;f.onsubmit=ev=>{ev.preventDefault();const k=S.keys.find(x=>x.code===f.elements.key.value.trim().toUpperCase());
+const next=f.onsubmit;f.onsubmit=async ev=>{ev.preventDefault();const k=S.keys.find(x=>x.code===f.elements.key.value.trim().toUpperCase());
 if(!k)return toast('Mã không đúng.',1);if(k.used)return toast('Mã này đã được sử dụng.',1);
-const n=S.devices.length;next(ev);if(S.devices.length>n){const d=S.devices[S.devices.length-1];d.exp=end(k.q,k.u);d.key=k.code;k.used={t:Date.now(),uid:S.me,sn:d.sn};log('Dùng key '+k.code+' cho thiết bị '+d.sn);commit()}}};
+const n=S.devices.length;await next(ev);if(S.devices.length>n){const d=S.devices[S.devices.length-1];d.exp=end(k.q,k.u);d.key=k.code;k.used={t:Date.now(),uid:S.me,sn:d.sn};log('Dùng key '+k.code+' cho thiết bị '+d.sn);commit()}}};
 V.keys=()=>!adm()?'':head('Mã đăng ký thiết bị','')+`<div class="card pad" style="margin-bottom:14px"><form id="kf"><div class="prow"><input name="q" type="number" min="1" value="1" aria-label="Thời hạn" required><select name="u" aria-label="Đơn vị">${Object.entries(UN).map(([k,t])=>`<option value="${k}"${k==='m'?' selected':''}>${t[0].toUpperCase()+t.slice(1)}</option>`).join('')}</select><input name="n" type="number" min="1" max="100" value="1" aria-label="Số mã" required></div><button class="btn pri">Tạo mã</button></form></div><div class="card">${S.keys.map(k=>`<div class="row"><div class="tx"><b>${k.code}</b><small>${esc(term(k))} · ${k.used?esc((S.users.find(u=>u.id===k.used.uid)||{}).name||'—')+' · '+esc(k.used.sn)+' · '+fullT(k.used.t):fullT(k.t)}</small></div><span class="tag ${k.used?'gy':'ok'}">${k.used?'Đã dùng':'Chưa dùng'}</span><button class="ghost" data-act="copy" data-v="${k.code}">Sao chép</button>${k.used?'':`<button class="ghost rd" data-act="kdel" data-id="${k.code}">Xóa</button>`}</div>`).join('')||'<div class="empty">Chưa có mã nào.</div>'}</div>`;
 document.addEventListener('submit',e=>{if(e.target.id!=='kf')return;e.preventDefault();if(!adm())return;const el=e.target.elements,q=+el.q.value,n=+el.n.value,u=el.u.value;
 if(!Number.isInteger(q)||q<1||!Number.isInteger(n)||n<1||n>100)return toast('Thông tin chưa hợp lệ.',1);for(let i=0;i<n;i++)S.keys.unshift({code:rand(),q,u,t:Date.now()});log('Tạo '+n+' key, thời hạn '+q+' '+UN[u]);commit();toast('Đã tạo mã')});
@@ -3257,11 +3257,11 @@ nav .fxlk::after,#drawer .fxlk::after{top:50%;right:10px;transform:translateY(-5
 <script>
 {const AK='imdm.accts',get=()=>{try{const a=JSON.parse(localStorage.getItem(AK));return Array.isArray(a)?a:[]}catch(e){return[]}},put=a=>{try{localStorage.setItem(AK,JSON.stringify(a))}catch(e){}};
 const draw=()=>{const f=document.getElementById('lf');if(!f)return;let box=document.getElementById('accts');if(!box){box=document.createElement('div');box.id='accts';f.parentNode.insertBefore(box,f)}
-const list=get().filter(a=>S.users.some(u=>u.email.toLowerCase()===a.em));box.hidden=!list.length;box.textContent='';if(!list.length)return;
+const list=get().filter(a=>S.users.some(u=>u.email.toLowerCase()===a.em));let ib=document.getElementById('acbtn');if(!ib){ib=document.createElement('button');ib.type='button';ib.id='acbtn';ib.className='lg-eye';ib.setAttribute('aria-label','Chọn tài khoản đã đăng nhập');ib.innerHTML='<svg viewBox="0 0 24 24" width="18" height="18"><circle cx="12" cy="8" r="4"/><path d="M4 20a8 8 0 0 1 16 0"/></svg>';ib.onclick=()=>{box.dataset.open=box.dataset.open?'':'1';draw()};const w=document.getElementById('lemail').parentNode;w.appendChild(ib);w.after(box)}ib.hidden=!list.length;box.hidden=!list.length||!box.dataset.open;box.textContent='';if(!list.length)return;
 const cap=document.createElement('small');cap.textContent='Tài khoản đã đăng nhập';box.appendChild(cap);
 for(const a of list){const row=document.createElement('div');row.className='acct';
 const p=document.createElement('button');p.type='button';p.className='pick';const n=document.createElement('b'),m=document.createElement('span');n.textContent=a.name;m.textContent=a.em;p.append(n,m);
-p.onclick=()=>{document.getElementById('lemail').value=a.em;const w=document.getElementById('lpw');w.value='';w.focus()};
+p.onclick=()=>{box.dataset.open='';box.hidden=true;document.getElementById('lemail').value=a.em;const w=document.getElementById('lpw');w.value='';w.focus()};
 const x=document.createElement('button');x.type='button';x.className='rm';x.textContent='✕';x.setAttribute('aria-label','Xóa '+a.em+' khỏi danh sách');x.onclick=()=>{put(get().filter(v=>v.em!==a.em));draw()};
 row.append(p,x);box.appendChild(row)}};
 window.saveAcct=u=>{const em=u.email.toLowerCase();put([{em,name:u.name},...get().filter(v=>v.em!==em)].slice(0,5));draw()};
@@ -3292,21 +3292,124 @@ if(k==='f12'||c&&(k==='u'||k==='s')||c&&(e.shiftKey||e.altKey)&&['i','j','c'].in
 .phone .kp-p{border-radius:999px;border:1px solid rgba(255,255,255,.22);padding:10px;color:#fff}
 @media(max-width:360px){.phone .scr:not(.m-pad),.phone .kp{height:470px}.phone .kp-t{font-size:48px}.phone .ai.ai{width:36px;height:36px}}
 </style>
-<style>.rb.rb-d::before,body[data-role="d"] #who::before,body[data-role="d"] #dwa{--ri:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2048%2048%22%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%2222%22%20fill%3D%22%237c3aed%22/%3E%3Cpath%20d%3D%22M9%2024s5-9%2015-9%2015%209%2015%209-5%209-15%209-15-9-15-9z%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%223%22/%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2224%22%20r%3D%224.5%22%20fill%3D%22white%22/%3E%3C/svg%3E")}.rb-d{color:#7c3aed}</style>
+<style>.rb.rb-d::before,body[data-role="d"] #who::before,body[data-role="d"] #dwa{--ri:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%2048%2048%27%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%2724%27%20r%3D%2723%27%20fill%3D%27%2316213e%27/%3E%3Ccircle%20cx%3D%2724%27%20cy%3D%2724%27%20r%3D%2720%27%20fill%3D%27none%27%20stroke%3D%27white%27%20stroke-opacity%3D%27.45%27%20stroke-width%3D%271.5%27/%3E%3Cg%20transform%3D%27translate%2812%2012%29%27%20fill%3D%27%23fbbf24%27%3E%3Cpath%20d%3D%27M8%201h8v2.5h-1V9l6%2010a2.6%202.6%200%200%201-2.2%204H5.2A2.6%202.6%200%200%201%203%2019L9%209V3.5H8zM8.6%2014l-2.9%205.2h12.6L15.4%2014z%27%20fill-rule%3D%27evenodd%27/%3E%3C/g%3E%3C/svg%3E")}</style>
 <script>
 {const demo=()=>{const u=me();return !!u&&u.role==='Demo'},no=e=>{e.preventDefault();e.stopImmediatePropagation();toast('Lỗi: Đây là tài khoản demo, không thể sử dụng chức năng này.',1)};
 const OK=['nav','navx','theme','menu','tab','logout','switchacct','bell','af','odf'];
-window.addEventListener('click',e=>{if(!demo()||e.target.closest('#ck,#lgth'))return;const t=e.target.closest('button,[data-act],input[type=checkbox],input[type=file],input[type=submit],a[download],label.sw');if(!t)return;const a=t.dataset.act;if(a?OK.includes(a):t.dataset.go!==undefined)return;no(e)},true);
-window.addEventListener('submit',e=>{if(demo())no(e)},true);
-const base=V.users;V.users=(...x)=>(adm()?'<div class="card pad" style="margin-bottom:14px"><h3>Tài khoản demo</h3><p class="mu" style="margin-bottom:10px">Chỉ đăng nhập và xem, mọi thao tác đều bị chặn.</p><button type="button" class="btn pri" data-act="newdemo">Tạo tài khoản demo</button> <button type="button" class="btn" data-act="bulkdemo">🎲 Tạo ngẫu nhiên hàng loạt</button></div>':'')+base(...x);
+let flow=false;const play=()=>demo()&&!!S.demoPlay,PLAY=['topup','wd','lock','unlock','checkin'];
+window.addEventListener('click',e=>{if(!demo()||e.target.closest('#ck,#lgth,#tk[data-drag]'))return;if(play()&&flow&&e.target.closest('#modal'))return;const t=e.target.closest('button,[data-act],input[type=checkbox],input[type=file],input[type=submit],a[download],label.sw');if(!t)return;const a=t.dataset.act;flow=play()&&PLAY.includes(a);if(flow){if(a==='lock')setTimeout(()=>{const i=document.querySelector('#modal [name=phone]');if(i&&i.value==='0123456789'){i.value='0901234567';i.dispatchEvent(new Event('input',{bubbles:true}))}},50);return}if(a?OK.includes(a):t.dataset.go!==undefined)return;no(e)},true);
+window.addEventListener('submit',e=>{if(demo()&&!(play()&&flow))no(e)},true);
+const money2=(kind,orig)=>(...x)=>{if(!play())return orig(...x);const u=me(),top=kind==='top';modal(top?'Nạp demo':'Rút demo','<p class="mu" style="margin-bottom:10px">Tiền thử nghiệm, duyệt ngay, không phát sinh giao dịch thật. Số dư: '+num(u.credit||0)+' tín dụng.</p><label class="fl">Số tín dụng<input name="amt" inputmode="numeric" value="100" required></label>',top?'Nạp ngay':'Rút ngay',d=>{const n=Number(String(d.amt).replace(/\D/g,''));if(!Number.isSafeInteger(n)||n<1||n>1e6){toast('Nhập từ 1 đến 1.000.000 tín dụng.',1);return false}if(!top&&n>(u.credit||0)){toast('Số dư demo không đủ.',1);return false}u.credit=(u.credit||0)+(top?n:-n);(S.tx=S.tx||[]).unshift({t:Date.now(),msg:'(Demo) '+(top?'Nạp':'Rút')+' tín dụng',amt:top?n:-n,uid:u.id});commit();toast((top?'Đã nạp ':'Đã rút ')+num(n)+' tín dụng demo')})};
+A.topup=money2('top',A.topup);A.wd=money2('wd',A.wd);
+A.demoplay=()=>{if(!adm())return;S.demoPlay=!S.demoPlay;log((S.demoPlay?'Bật':'Tắt')+' thao tác thử cho demo');commit()};
+const base=V.users;V.users=(...x)=>(adm()?'<div class="card pad" style="margin-bottom:14px"><h3>Tài khoản demo</h3><p class="mu" style="margin-bottom:10px">'+(S.demoPlay?'Đang cho phép nạp/rút thử (không cần duyệt), khóa/mở khóa máy ảo.':'Chỉ đăng nhập và xem, mọi thao tác đều bị chặn.')+'</p><button type="button" class="btn" data-act="demoplay">'+(S.demoPlay?'Tắt':'Cho phép')+' thao tác thử</button> <button type="button" class="btn pri" data-act="newdemo">Tạo tài khoản demo</button> <button type="button" class="btn" data-act="bulkdemo">🎲 Tạo ngẫu nhiên hàng loạt</button></div>':'')+base(...x);
 A.bulkdemo=()=>{if(!adm())return;modal('Tạo demo hàng loạt','<label class="fl">Số lượng tài khoản (1–50)<input name="n" type="number" inputmode="numeric" min="1" max="50" value="5" required></label>','Tạo ngay',d=>{const n=Number(d.n);if(!Number.isInteger(n)||n<1||n>50){toast('Số lượng từ 1 đến 50.',1);return false}
 const rnd=k=>Array.from(crypto.getRandomValues(new Uint32Array(k)),x=>'abcdefghjkmnpqrstuvwxyz23456789'[x%31]).join(''),out=[];
 while(out.length<n){const em='demo_'+rnd(6)+'@imdm.vn';if(S.users.some(u=>u.email===em))continue;const pw=rnd(8),id=++S.nid;S.users.push({id,name:'Demo '+em.slice(5,11).toUpperCase(),email:em,role:'Demo',ph:h(pw),tel:'',t:Date.now(),credit:0});S.devices.push({id:++S.nid,uid:id,name:'iPhone mẫu (Demo)',model:'iPhone 16 Pro',sn:'DEMO'+String(id).padStart(6,'0'),owner:'Khách xem thử',status:'active',t:Date.now(),exp:Date.now()+30*DAY});out.push([em,pw])}
 log('Tạo '+n+' tài khoản demo');commit();const all=out.map(a=>a.join(' | ')).join('\n');
 setTimeout(()=>modal('Đã tạo '+n+' tài khoản demo',`<p class="mu" style="margin-bottom:10px">Hãy sao chép ngay: mật khẩu chỉ hiện một lần.</p><textarea readonly rows="${Math.min(n+1,10)}" style="width:100%;font-size:14px;margin-bottom:10px">${esc(all)}</textarea><button type="button" class="btn" data-act="copy" data-v="${esc(all).replace(/\n/g,'&#10;')}">Sao chép tất cả</button>`,'Đóng',()=>{}),80)})};
 A.newdemo=()=>{if(!adm())return;modal('Tạo tài khoản demo','<label class="fl">Tên hiển thị<input name="name" required maxlength="60" value="Tài khoản Demo"></label><label class="fl">Email đăng nhập<input name="email" type="email" required autocomplete="off"></label><label class="fl">Mật khẩu (từ 6 ký tự)<input name="pw" type="text" required minlength="6" autocomplete="off"></label>','Tạo',d=>{const em=d.email.trim().toLowerCase();if(S.users.some(u=>u.email.toLowerCase()===em)){toast('Email này đã có tài khoản.',1);return false}if(d.pw.length<6){toast('Mật khẩu từ 6 ký tự.',1);return false}const id=++S.nid;S.users.push({id,name:d.name.trim(),email:em,role:'Demo',ph:h(d.pw),tel:'',t:Date.now(),credit:0});S.devices.push({id:++S.nid,uid:id,name:'iPhone mẫu (Demo)',model:'iPhone 16 Pro',sn:'DEMO000001',owner:'Khách xem thử',status:'active',t:Date.now(),exp:Date.now()+30*DAY});log('Tạo tài khoản demo '+em);commit();toast('Đã tạo tài khoản demo')})};
-const note=()=>{const v=document.getElementById('view');if(demo()&&!v.querySelector('#demo-note'))v.insertAdjacentHTML('afterbegin','<div class="card pad" id="demo-note">Tài khoản demo: chỉ xem, không thao tác được.</div>')};
+const note=()=>{const v=document.getElementById('view');if(demo()&&!v.querySelector('#demo-note'))v.insertAdjacentHTML('afterbegin','<div class="card pad" id="demo-note">'+(play()?'Tài khoản demo: được nạp/rút thử và khóa máy ảo. Mở Thiết bị → iPhone mẫu để xem.':'Tài khoản demo: chỉ xem, không thao tác được.')+'</div>')};
 new MutationObserver(note).observe(document.getElementById('view'),{childList:true});view();note()}
+</script>
+<style>
+#login .lg-btn{background:linear-gradient(180deg,#31549f,#213a75)!important;border:1px solid #213a75!important;color:#fff!important}
+html.sa,html.sa body{position:fixed;inset:0;width:100%;overflow:hidden;overscroll-behavior:none}
+html.sa #login{position:fixed;inset:0;overflow-x:hidden;overflow-y:auto;overscroll-behavior:none}
+html.sa body{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}html.sa :is(input,textarea){-webkit-user-select:text;user-select:text}
+#tk,#tk *{touch-action:none}#tk{cursor:grab}
+</style>
+<script>
+{if(navigator.standalone||matchMedia('(display-mode: standalone)').matches)document.documentElement.classList.add('sa');
+['gesturestart','gesturechange'].forEach(n=>document.addEventListener(n,e=>e.preventDefault(),{passive:false}));
+const b=document.getElementById('tk'),K='imdm.tk';if(b){let st=null,moved=false;
+const put=(x,y)=>{const w=b.offsetWidth||110,h=b.offsetHeight||44;x=Math.max(4,Math.min(innerWidth-w-4,x));y=Math.max(4,Math.min(innerHeight-h-4,y));Object.entries({left:x+'px',top:y+'px',right:'auto',bottom:'auto'}).forEach(([k,v])=>b.style.setProperty(k,v,'important'))};
+const load=()=>{try{const p=JSON.parse(localStorage.getItem(K));if(p)put(p.x,p.y)}catch(e){}};
+b.addEventListener('pointerdown',e=>{const r=b.getBoundingClientRect();st={x:e.clientX,y:e.clientY,l:r.left,t:r.top};moved=false;delete b.dataset.drag;b.setPointerCapture(e.pointerId)});
+b.addEventListener('pointermove',e=>{if(!st)return;const dx=e.clientX-st.x,dy=e.clientY-st.y;if(!moved&&Math.hypot(dx,dy)<6)return;moved=true;b.dataset.drag='1';put(st.l+dx,st.t+dy)});
+const end=()=>{if(st&&moved){const r=b.getBoundingClientRect();try{localStorage.setItem(K,JSON.stringify({x:r.left,y:r.top}))}catch(e){}}st=null};
+b.addEventListener('pointerup',end);b.addEventListener('pointercancel',end);
+b.addEventListener('click',e=>{if(moved){e.stopImmediatePropagation();e.preventDefault();moved=false;delete b.dataset.drag}},true);
+new MutationObserver(()=>{if(!b.hidden)load()}).observe(b,{attributes:true,attributeFilter:['hidden']});addEventListener('resize',load);load()}}
+</script>
+<style id="ux-srv">
+body:not([data-role="a"]) [data-go="servers"]{display:none!important}
+.sv{padding:14px;margin-bottom:12px}.sv-h{display:flex;gap:12px;align-items:center}.sv-h svg{width:34px;height:34px;color:var(--blue)}.sv-h div{flex:1;min-width:0}.sv-h b{font-size:15px}.sv-fl{font-size:28px}
+.sv-code{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:10px 0}.sv-code code{font-size:15px;font-weight:700;letter-spacing:1px;background:var(--chip);padding:8px 10px;border-radius:8px}
+.sv-acts{display:flex;gap:8px;flex-wrap:wrap}.sv-bn{padding:12px 14px;margin-bottom:14px}
+#srvov{position:fixed;inset:0;z-index:2147482000;background:rgba(8,13,26,.65);display:grid;place-items:center;padding:20px}#srvov>div{background:var(--surface);color:var(--text);border-radius:16px;padding:26px;text-align:center;width:100%;max-width:320px;line-height:1.7}
+#srvov .sp1{width:46px;height:46px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--blue);margin:0 auto 14px;animation:svr .8s linear infinite}#srvov .ok{font-size:42px;color:var(--green)}@keyframes svr{to{transform:rotate(360deg)}}
+</style>
+<script>
+{const CC='VN AD AE AF AG AL AM AO AR AT AU AZ BA BB BD BE BF BG BH BI BJ BN BO BR BS BT BW BY BZ CA CD CF CG CH CI CL CM CN CO CR CU CV CY CZ DE DJ DK DM DO DZ EC EE EG ER ES ET FI FJ FM FR GA GB GD GE GH GM GN GQ GR GT GW GY HN HR HT HU ID IE IL IN IQ IR IS IT JM JO JP KE KG KH KI KM KN KP KR KW KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MG MH MK ML MM MN MR MT MU MV MW MX MY MZ NA NE NG NI NL NO NP NR NZ OM PA PE PG PH PK PL PT PW PY QA RO RS RU RW SA SB SC SD SE SG SI SK SL SM SN SO SR SS ST SV SY SZ TD TG TH TJ TL TM TN TO TR TT TV TZ UA UG US UY UZ VA VC VE VU WS YE ZA ZM ZW PS TW HK MO XK'.split(' ');let dn;try{dn=new Intl.DisplayNames(['vi'],{type:'region'})}catch(e){}
+const cname=c=>dn?dn.of(c):c,flag=c=>String.fromCodePoint(...[...c].map(x=>127397+x.charCodeAt(0)));
+const ST={on:['Đã kết nối','ok'],maint:['Bảo trì','wt'],off:['Ngắt kết nối','gy']},list=()=>S.servers||(S.servers=[]),of=d=>d&&list().find(v=>v.id===d.srv);
+const PC='<svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="13" rx="2"/><path d="M8 21h8M12 16v5M6 12h.01M10 12h8"/></svg>';
+const tag=v=>`<span class="tag ${ST[v.st][1]}">${ST[v.st][0]}</span>`;
+const code=()=>{const a='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=Array.from(crypto.getRandomValues(new Uint32Array(8)),x=>a[x%a.length]);r[0]='ABCDEFGH'[r[0].charCodeAt(0)%8];r[4]='23456789'[r[4].charCodeAt(0)%8];return 'SV-'+r.slice(0,4).join('')+'-'+r.slice(4).join('')};
+const down=d=>{if(!d||!d.srv)return false;const v=of(d);return !v||v.st!=='on'};
+const deny=d=>{const v=of(d);toast(!v?'Máy chủ đã bị xóa, không thể thao tác thiết bị.':'Máy chủ '+v.name+(v.st==='maint'?' đang bảo trì':' đã ngắt kết nối')+', không thể thao tác thiết bị.',1)};
+const ov=h=>{let o=document.getElementById('srvov');if(!o){o=document.createElement('div');o.id='srvov';document.body.appendChild(o)}o.innerHTML='<div role="status">'+h+'</div>';return o};
+const wait=ms=>new Promise(r=>setTimeout(r,ms));let busy=false;
+window.SRV={down,deny,hook(){const f=document.querySelector('#modal form');if(!f||!f.elements.srv)return;const next=f.onsubmit;
+f.onsubmit=async e=>{e.preventDefault();if(busy)return;const k=f.elements.srv.value.trim().toUpperCase(),find=()=>list().find(x=>x.code===k),v=find();
+if(!v)return toast('Mã kết nối máy chủ không đúng.',1);if(v.st!=='on')return toast('Máy chủ '+(v.st==='maint'?'đang bảo trì.':'đã ngắt kết nối.'),1);
+busy=true;const btn=f.querySelector('.ma .btn.pri'),old=btn.innerHTML;btn.disabled=true;btn.innerHTML='<span class="ld-in"><i class="sv-sp"></i> Đang kết nối máy chủ…</span>';
+try{await wait(3000);if(!f.isConnected||document.getElementById('modal').hidden)return;const w=find();if(!w||w.st!=='on')return toast('Kết nối thất bại, máy chủ không còn hoạt động.',1);
+const n=S.devices.length;next(e);if(S.devices.length<=n)return;const d=S.devices[S.devices.length-1];d.srv=w.id;log('Kết nối '+d.model+' với máy chủ '+w.name);commit();toast('Kết nối thành công: '+d.model+' • '+w.name+' '+flag(w.cc)+' '+cname(w.cc))}
+finally{busy=false;btn.disabled=false;btn.innerHTML=old}}}};
+V.servers=()=>!adm()?'':head('Máy chủ','Tạo và điều hành máy chủ kết nối thiết bị','<button class="btn pri" data-act="svadd">Thêm máy chủ</button>')+(list().map(v=>{const ds=S.devices.filter(d=>d.srv===v.id);return `<div class="card sv st-${v.st}"><div class="sv-h">${PC}<div><b>${esc(v.name)}</b><small>IP ${esc(v.ip)} · ${esc(cname(v.cc))}</small></div><span class="sv-fl">${flag(v.cc)}</span></div><div class="sv-code">${window.SVP?.[v.id]?`<span class="sv-load" role="status"><i></i>${({on:'Đang kết nối…',off:'Đang ngắt kết nối…',maint:'Đang chuyển bảo trì…'})[SVP[v.id]]}</span>`:tag(v)}<code>${v.code}</code><button class="btn" data-act="copy" data-v="${v.code}">Sao chép</button></div><div class="sv-acts">${Object.entries(ST).map(([k,t])=>`<button class="btn${v.st===k?' pri':''}" data-act="svst" data-s="${v.id}" data-v="${k}"${window.SVP?.[v.id]?' disabled':''}>${window.SVP?.[v.id]===k?'<i class="sv-sp"></i> ':''}${k==='on'?'Kết nối':k==='off'?'Ngắt kết nối':t[0]}</button>`).join('')}<button class="btn" data-act="svdel" data-s="${v.id}">Xóa</button></div><p class="mu" style="margin-top:10px">Thiết bị liên kết: ${ds.length}</p>${ds.map(d=>`<p><a href="#/device/${d.id}">${esc(d.model)}</a> · ${esc(d.owner||'')} · ${esc(d.sn)}</p>`).join('')}</div>`}).join('')||'<div class="card pad">Chưa có máy chủ. Bấm “Thêm máy chủ” để tạo.</div>');
+A.svadd=()=>{if(!adm())return;const ip=Array.from(crypto.getRandomValues(new Uint8Array(3)),x=>x%254+1).join('.');
+modal('Thêm máy chủ',`<label class="fl">Tên máy chủ<input name="name" required maxlength="40" placeholder="Ví dụ: VN-Hà Nội 01"></label><label class="fl">Địa chỉ IP<input name="ip" required value="103.${ip}"></label><label class="fl">Quốc gia<select name="cc">${CC.map(c=>`<option value="${c}">${flag(c)} ${esc(cname(c))}</option>`).join('')}</select></label>`,'Tạo máy chủ',d=>{const a=d.ip.trim();if(!d.name.trim()||!/^(\d{1,3}\.){3}\d{1,3}$/.test(a)||a.split('.').some(x=>+x>255)){toast('Tên hoặc địa chỉ IP không hợp lệ.',1);return false}list().push({id:++S.nid,name:d.name.trim(),ip:a,cc:d.cc,code:code(),st:'on',t:Date.now()});log('Tạo máy chủ '+d.name.trim());commit()})};
+A.svst=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;v.st=e.dataset.v;log('Máy chủ '+v.name+': '+ST[v.st][0]);commit()};
+A.svdel=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;modal('Xóa máy chủ','<p style="margin-bottom:12px">Xóa '+esc(v.name)+'? Thiết bị đã liên kết sẽ không thao tác được nữa.</p>','Xóa',()=>{S.servers=list().filter(x=>x!==v);log('Xóa máy chủ '+v.name);commit()})};
+const base=V.device;V.device=(...a)=>{const h=base(...a),d=S.devices.find(x=>String(x.id)===location.hash.split('/')[2]);if(!d||!d.srv||!(adm()||d.uid===S.me))return h;const v=of(d);return `<div class="card sv-bn st-${v?v.st:'off'}">${v?`${flag(v.cc)} <b>${esc(v.name)}</b> ${tag(v)}<small>${esc(cname(v.cc))} · IP ${esc(v.ip)}</small>`:'<b>Máy chủ đã bị xóa</b>'}${down(d)?'<small class="r">Đã tạm khóa mọi thao tác trên thiết bị này.</small>':''}</div>`+h};
+const guard=e=>{const t=e.target.closest('[data-act],input,select,.sw');if(!t||t.closest('#side,#srvov'))return;const a=t.dataset.act;if(['tab','menu','close','copy','nav','navx','theme','logout','bell'].includes(a)||t.dataset.go!==undefined)return;
+const id=t.dataset.id||(t.closest('#view')&&location.hash.startsWith('#/device/')?location.hash.split('/')[2]:''),d=id&&S.devices.find(x=>String(x.id)===String(id));if(down(d)){e.preventDefault();e.stopImmediatePropagation();deny(d)}};
+addEventListener('click',guard,true);addEventListener('change',guard,true);
+NAV[NAV.length-1][1].unshift(['servers','Máy chủ','monitor']);NAMEOF.servers='Máy chủ';const m=document.getElementById('mnav');if(m&&m.tagName==='SELECT'&&!m.querySelector('[value=servers]'))m.add(new Option('Máy chủ','servers'));view()}
+</script>
+<style id="ux-load">.sv-load,.ld-in{display:inline-flex;align-items:center;justify-content:center;gap:8px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}.ld-box{display:flex;padding:14px}@keyframes ldr{to{transform:rotate(360deg)}}</style>
+<script>
+{if(!document.getElementById('login').hidden){const b=document.getElementById('lbtn');b.classList.add('ld');setTimeout(()=>b.classList.remove('ld'),1200)}
+else{const d=document.createElement('div');d.className='ld-box ld-in';d.innerHTML='<i class="sv-sp"></i> Đang tải dữ liệu…';document.getElementById('view').before(d);setTimeout(()=>d.remove(),1200)}}
+</script>
+<style id="ux-fx">
+.sv,.sv-bn{position:relative;overflow:hidden;--fx:#22c55e}.st-maint{--fx:#f59e0b}.st-off{--fx:#ef4444}
+.sv,.sv-bn{border-color:color-mix(in srgb,var(--fx) 55%,var(--line))}
+.sv::before,.sv-bn::before{content:"";position:absolute;left:0;top:0;height:3px;width:100%;background:var(--fx)}
+.st-on::before{background:linear-gradient(90deg,transparent,var(--fx),transparent);animation:fxrun 1.8s linear infinite}
+.st-maint::before{background:repeating-linear-gradient(45deg,var(--fx) 0 8px,#1f2937 8px 16px);animation:fxst 1s linear infinite;width:calc(100% + 24px)}
+.st-off::before{animation:fxbl 1s steps(2,end) infinite}
+.sv .tag::before,.sv-bn .tag::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--fx);margin-right:6px}
+.st-on .tag::before{animation:fxpu 1.5s ease-out infinite}.st-maint .tag::before,.st-off .tag::before{animation:fxbl 1s steps(2,end) infinite}
+.sv.st-off .sv-h svg{color:var(--fx);opacity:.55}.sv.st-maint .sv-h svg{color:var(--fx);animation:fxsh 1.6s ease-in-out infinite}
+.sv-load{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:12.5px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}
+#srvov .fx{--fx:#22c55e;width:84px;height:84px;margin:4px auto 16px;border-radius:50%;display:grid;place-items:center;font-size:40px;line-height:1;color:var(--fx);border:3px solid var(--fx);animation:fxin .45s ease-out,fxpu 1.4s .45s ease-out infinite}
+#srvov .fx.maint{--fx:#f59e0b}#srvov .fx.maint span{display:block;animation:ldr 2.4s linear infinite}#srvov .fx.off{--fx:#ef4444;animation:fxin .45s ease-out,fxsh .4s .45s 3}
+@keyframes fxrun{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@keyframes fxst{to{transform:translateX(-22.6px)}}
+@keyframes fxbl{50%{opacity:.25}}@keyframes fxpu{from{box-shadow:0 0 0 0 color-mix(in srgb,var(--fx) 70%,transparent)}to{box-shadow:0 0 0 12px transparent}}
+@keyframes fxsh{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}@keyframes fxin{from{transform:scale(.3);opacity:0}}
+</style>
+<script>
+{const orig=A.svst;window.SVP={};
+A.svst=e=>{const id=e.dataset.s,k=e.dataset.v,v=adm()&&(S.servers||[]).find(x=>x.id==id);if(!v||SVP[id]||v.st===k)return;SVP[id]=k;view();
+setTimeout(()=>{delete SVP[id];if(adm()&&(S.servers||[]).some(x=>x.id==id))orig({dataset:{s:id,v:k}});else view()},2200)}}
+</script>
+<script>
+/* Mọi thao tác xử lý dữ liệu: xoay tròn tại nút vừa bấm, có độ trễ rồi mới thực hiện */
+{const MS=1500,pass=new WeakSet(),busy=new WeakSet(),ACT=new Set('unlock applock checkin loc ping trace maint demoplay savefee savemin saveorg pcsave perm wallx kdel del deld rdel pldel ordno'.split(' '));
+const spin=()=>{const i=document.createElement('i');i.className='sv-sp';i.setAttribute('role','status');i.setAttribute('aria-label','Đang xử lý');i.style.marginRight='6px';return i};
+const same=el=>el.isConnected?el:[...document.querySelectorAll('[data-act="'+el.dataset.act+'"]')].find(x=>['id','v','k','s'].every(n=>x.dataset[n]===el.dataset[n]));
+const hold=(e,key,show,run)=>{e.preventDefault();e.stopImmediatePropagation();if(busy.has(key))return;busy.add(key);const sp=spin();show(sp);const who=S.me;
+setTimeout(()=>{sp.remove();busy.delete(key);if(S.me===who)run()},MS)};
+addEventListener('submit',e=>{const f=e.target;if(f.id==='lf'||f.elements.srv)return;if(pass.has(f)){pass.delete(f);return}
+const b=e.submitter||f.querySelector('.btn.pri,[type=submit],button:not([type=button])'),inModal=!!f.closest('#modal');
+hold(e,f,sp=>{if(b){b.prepend(sp);b.style.opacity='.7'}},()=>{if(b)b.style.opacity='';if(!f.isConnected||inModal&&document.getElementById('modal').hidden)return;pass.add(f);f.requestSubmit(b&&b.form===f?b:undefined)})},true);
+addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.matches('input,select')||!ACT.has(el.dataset.act))return;if(pass.has(el)){pass.delete(el);return}
+hold(e,el,sp=>el.prepend(sp),()=>{const t=same(el);if(t){pass.add(t);t.click()}})},true);
+addEventListener('change',e=>{const el=e.target;if(el.type!=='checkbox'||!el.dataset.act)return;if(pass.has(el)){pass.delete(el);return}
+el.disabled=true;hold(e,el,sp=>(el.closest('.sw')||el).before(sp),()=>{el.disabled=false;const t=same(el);if(t){t.checked=el.checked;pass.add(t);t.dispatchEvent(new Event('change',{bubbles:true}))}})},true)}
 </script>
 </body>
 </html>
