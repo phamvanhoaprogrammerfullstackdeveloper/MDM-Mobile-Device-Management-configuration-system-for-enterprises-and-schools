@@ -728,8 +728,11 @@ const AIC={'Cài đặt':['#8b93a7','#3d4458','<path d="M4 7h9M17 7h3M4 17h3M11 
 'Sức khỏe':['#ff85b3','#c2255c','<path d="M3 12h4l2-5 4 10 2-5h6"/>'],
 'Nhạc':['#ff9f6e','#e03131','<path d="M9 17V6l10-2v11"/><circle cx="7" cy="17" r="2"/><circle cx="17" cy="15" r="2"/>']};
 const ico=n=>{const a=AIC[n]||AIC['Tin nhắn'];return `<i class="ai" style="background:linear-gradient(160deg,${a[0]},${a[1]})"><svg viewBox="0 0 24 24">${a[2]}</svg></i>`};
-function phoneSim(d){let h=d.lost.ap?phoneLock(d):phoneHome(d);const w=(S.wall||{})[d.model];if(w&&!d.lost.ap)h=h.replace(/(class="scr m-\w+" style="background:)(linear[^"]*)/,(x,a)=>a+"#000 url('"+w+"') center/cover");
-return h+`<div class="qa" style="margin-top:10px"><button class="btn" data-act="wall" data-id="${d.id}">Tải hình nền</button>${w?`<button class="btn" data-act="wallx" data-id="${d.id}">Bỏ hình nền</button>`:''}</div>`}
+function phoneSim(d){const t=document.createElement('template');t.innerHTML=d.lost.ap?phoneLock(d):phoneHome(d);
+const el=t.content.querySelector('.scr,.kp'),logo=document.querySelector('img.lgo')?.src,shot=!d.lost.ap&&!d.rs.applock.ap&&(d.shot||(S.shots||{})[d.model]);
+if(el){const bg=u=>"linear-gradient(rgba(0,0,0,.28),rgba(0,0,0,.28)),url('"+u+"') center/"+(u===logo?'contain':'cover')+" no-repeat #000";
+if(d.img)el.style.background=bg(d.img);else if(!shot){if(d.wpSet&&WPS[d.wp])el.style.background=WPS[d.wp];else if(logo)el.style.background=bg(logo)}}
+return t.innerHTML+`<div class="qa" style="margin-top:10px"><button class="btn" data-act="wall" data-id="${d.id}">Tải hình nền</button>${d.img||d.wpSet?`<button class="btn" data-act="wallx" data-id="${d.id}">Dùng logo iMDM</button>`:''}</div>`}
 function phoneHome(d){const k=/iPad/.test(d.model)?'pad':/1[5-9]/.test(d.model)?'island':'notch';let h=phoneHome0(d).replace('class="scr"','class="scr m-'+k+'"');if(k==='pad')h=h.replace('iPhone bị mất','iPad bị mất').replace('iPhone này','iPad này');return h}
 function phoneHome0(d){const shot=d.shot||(S.shots||{})[d.model];if(shot&&!d.lost.ap&&!d.rs.applock.ap)return `<div class="scr" role="img" aria-label="Ảnh màn hình thật" style="background:#000 url('${shot}') center/cover"></div>`;const t=new Date(),hm=String(t.getHours()).padStart(2,'0')+':'+String(t.getMinutes()).padStart(2,'0'),al=d.rs.applock.ap;
 const A1=[['Cài đặt','⚙️'],['FaceTime','📹'],['Camera','📷'],['Ảnh','🌸'],['App Store','🅰️'],['Bản đồ','🗺️'],['Đồng hồ','🕒'],['Ghi chú','📝'],['Lịch','📅'],['Mail','✉️'],['Sức khỏe','❤️'],['Zalo','💬']];
@@ -875,7 +878,7 @@ document.querySelectorAll('#modal [data-ak]').forEach(b=>b.onclick=()=>{document
 applock:e=>setR(dev(e.dataset.id),'applock',e.dataset.v==='1'),
 lock:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;const ad=adm();modal('Khóa thiết bị (Lost Mode)',`<label class="fl">Số điện thoại liên hệ<input name="phone" value="${esc(d.lost.phone||DEFPH)}" inputmode="tel" required autocomplete="off"></label><p class="mu" style="margin:-6px 0 12px;font-size:11.5px">Hiển thị dưới tin nhắn để người cầm máy liên hệ bằng thiết bị khác.</p>${ad?`<label class="fl">Thông điệp hiển thị<textarea name="msg" rows="3" required>${esc(d.lost.msg||DEFMSG)}</textarea></label>`:'<p class="mu" style="margin-bottom:12px;font-size:11.5px">Chỉ quản trị viên mới có thể đặt thông điệp & số điện thoại mặc định.</p>'}<div class="pv"><span style="font-size:18px">🔒</span><p>${esc(d.lost.msg||DEFMSG)}</p></div><p class="mu" style="font-size:11px;margin-bottom:10px">Giờ, ngày và footnote (imdm.vn, seri, IMEI) được tự động điền.</p>`,'Gửi lệnh',f=>{const ph=f.phone.trim();if(!/^[0-9+ ]{8,15}$/.test(ph)){toast('Số điện thoại không hợp lệ.',1);return false}d.lost.phone=ph;if(f.msg)d.lost.msg=f.msg.trim();d.lost.on=true;cmd(d,'Khóa thiết bị');commit()})},
 unlock:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;if(!d.lost.on&&!d.lost.ap)return toast('Thiết bị chưa bị khóa.',1);d.lost.on=false;cmd(d,'Mở khóa thiết bị');commit()},
-wp:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;modal('Ảnh nền',`<label class="fl">Chọn ảnh nền<select name="w">${WPN.map((n,i)=>`<option value="${i}">${n}</option>`).join('')}</select></label>`,'Gửi lệnh',f=>{d.wpP=+f.w;cmd(d,'Đổi ảnh nền');commit()})},
+wp:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;modal('Ảnh nền',`<label class="fl">Chọn ảnh nền<select name="w"><option value="-1">Logo iMDM</option>${WPN.map((n,i)=>`<option value="${i}"${d.wpSet&&d.wp===i?' selected':''}>${n}</option>`).join('')}</select></label>`,'Gửi lệnh',f=>{const w=+f.w;delete d.img;d.wpSet=w>=0;d.wp=Math.max(0,w);d.wpP=null;cmd(d,'Đổi ảnh nền');commit();toast('Đã đổi ảnh nền')})},
 ren:e=>{const d=ds(dev(e.dataset.id));modal('Đổi tên thiết bị',`<label class="fl">Tên thiết bị<input name="name" value="${esc(d.name||d.model)}" required maxlength="40" autocomplete="off" enterkeyhint="done" autocapitalize="words" spellcheck="false"></label>`,'Lưu',f=>{d.name=f.name.trim();log('Đổi tên thiết bị '+d.sn);commit();toast('Đã đổi tên')})},
 loc:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;if(d.status!=='active')return toast('Thiết bị không phản hồi, chưa lấy được vị trí.',1);d.loc={lat:(20.8449+(Math.random()-.5)*.02).toFixed(5),lon:(106.6881+(Math.random()-.5)*.02).toFixed(5),t:Date.now()};d.cl.unshift({t:Date.now(),msg:'Yêu cầu vị trí',id:uid()});log('Yêu cầu vị trí '+dn(d));commit();toast('Đã cập nhật vị trí')},
 eu:e=>{if(!adm())return toast('Chỉ quản trị viên mới sửa người dùng.',1);const u=S.users.find(v=>v.id==e.dataset.id);if(!u)return;const R=['Nhân viên','Kỹ thuật viên','Quản trị','Khách hàng'];
@@ -1055,12 +1058,13 @@ S.codes.unshift({id:++S.nid,t:Date.now(),code,exp:x.getTime(),used:0});log('Tạ
 $('#modal').addEventListener('input',e=>{const i=e.target;
 if(i.name==='exp'){const v=i.value.replace(/\D/g,'').slice(0,8);i.value=[v.slice(0,2),v.slice(2,4),v.slice(4)].filter(Boolean).join('/')}
 if(i.id==='bq'){const k=v=>noMark(v).replace(/[^A-Z0-9]/g,'');let n=0;document.querySelectorAll('.bl label').forEach(l=>{l.hidden=!k(l.textContent).includes(k(i.value));if(!l.hidden)n++});$('#bn').hidden=n>0}});
-Object.assign(A,{wall:e=>{const d=dev(e.dataset.id),f=document.createElement('input');f.type='file';f.accept='image/*';
-f.onchange=()=>{if(!f.files[0])return;const im=new Image(),u=URL.createObjectURL(f.files[0]);
-im.onload=()=>{const c=document.createElement('canvas'),k=Math.min(1,900/im.height);c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);
-const old=S.wall;S.wall=Object.assign({},old,{[d.model]:c.toDataURL('image/jpeg',.82)});try{localStorage.setItem(K,JSON.stringify(S))}catch(x){S.wall=old;return toast('Bộ nhớ trình duyệt đã đầy.',1)}view();toast('Đã đặt hình nền')};
+Object.assign(A,{wall:e=>{const id=e.dataset.id;if(!cmdOK(ds(dev(id))))return;document.getElementById('wpfile')?.remove();
+const f=document.createElement('input');f.type='file';f.accept='image/*';f.id='wpfile';f.hidden=true;document.body.appendChild(f);
+f.onchange=()=>{const file=f.files[0];f.remove();if(!file)return;toast('Đang tải hình nền…');const im=new Image(),u=URL.createObjectURL(file);
+im.onload=()=>setTimeout(()=>{const d=dev(id);URL.revokeObjectURL(u);if(!d||!cmdOK(d))return;const c=document.createElement('canvas'),k=Math.min(1,720/Math.max(im.width,im.height));c.width=Math.max(1,Math.round(im.width*k));c.height=Math.max(1,Math.round(im.height*k));c.getContext('2d').drawImage(im,0,0,c.width,c.height);
+const old=d.img;d.img=c.toDataURL('image/jpeg',.75);try{localStorage.setItem(K,JSON.stringify(S))}catch(x){d.img=old;return toast('Bộ nhớ trình duyệt đã đầy.',1)}view();toast('Đã đặt hình nền')},1500);
 im.onerror=()=>{URL.revokeObjectURL(u);toast('Không đọc được ảnh này.',1)};im.src=u};f.click()},
-wallx:e=>{const d=dev(e.dataset.id);if(S.wall)delete S.wall[d.model];commit()}});
+wallx:e=>{const d=ds(dev(e.dataset.id));if(!cmdOK(d))return;delete d.img;d.wpSet=false;commit();toast('Đã dùng hình nền logo iMDM')}});
 $('#modal').addEventListener('change',e=>{if(e.target.name!=='bank')return;$('#bq').value=e.target.value;e.target.closest('.bl').hidden=true;e.target.blur()});
 const openBank=e=>{if(e.target.id!=='bq')return;const l=$('#modal .bl');if(e.type==='input'){const c=l.querySelector(':checked');if(c)c.checked=false}if(!l.hidden)return;l.hidden=false;if(e.type==='click'){l.querySelectorAll('label').forEach(x=>x.hidden=false);$('#bn').hidden=true;e.target.select()}};
 $('#modal').addEventListener('click',openBank);$('#modal').addEventListener('input',openBank);
@@ -3401,13 +3405,15 @@ setTimeout(()=>{delete SVP[id];if(adm()&&(S.servers||[]).some(x=>x.id==id))orig(
 {const MS=1500,pass=new WeakSet(),busy=new WeakSet(),ACT=new Set('unlock applock checkin loc ping trace maint demoplay savefee savemin saveorg pcsave perm wallx kdel del deld rdel pldel ordno'.split(' '));
 const spin=()=>{const i=document.createElement('i');i.className='sv-sp';i.setAttribute('role','status');i.setAttribute('aria-label','Đang xử lý');i.style.marginRight='6px';return i};
 const same=el=>el.isConnected?el:[...document.querySelectorAll('[data-act="'+el.dataset.act+'"]')].find(x=>['id','v','k','s'].every(n=>x.dataset[n]===el.dataset[n]));
-const hold=(e,key,show,run)=>{e.preventDefault();e.stopImmediatePropagation();if(busy.has(key))return;busy.add(key);const sp=spin();show(sp);const who=S.me;
-setTimeout(()=>{sp.remove();busy.delete(key);if(S.me===who)run()},MS)};
+const hold=(e,key,show,run,ms)=>{e.preventDefault();e.stopImmediatePropagation();if(busy.has(key))return;busy.add(key);const sp=spin();show(sp);const who=S.me;
+setTimeout(()=>{sp.remove();busy.delete(key);if(S.me===who)run()},ms||MS)};
 addEventListener('submit',e=>{const f=e.target;if(f.id==='lf'||f.elements.srv)return;if(pass.has(f)){pass.delete(f);return}
 const b=e.submitter||f.querySelector('.btn.pri,[type=submit],button:not([type=button])'),inModal=!!f.closest('#modal');
 hold(e,f,sp=>{if(b){b.prepend(sp);b.style.opacity='.7'}},()=>{if(b)b.style.opacity='';if(!f.isConnected||inModal&&document.getElementById('modal').hidden)return;pass.add(f);f.requestSubmit(b&&b.form===f?b:undefined)})},true);
-addEventListener('click',e=>{const el=e.target.closest('[data-act]');if(!el||el.matches('input,select')||!ACT.has(el.dataset.act))return;if(pass.has(el)){pass.delete(el);return}
-hold(e,el,sp=>el.prepend(sp),()=>{const t=same(el);if(t){pass.add(t);t.click()}})},true);
+const SEL='[data-act],[data-go],[data-x],#tk,#acbtn,.acct button,a[href^="#/"]',NOW=new Set(['close','copy','wall','logout']);
+addEventListener('click',e=>{const el=e.target.closest(SEL);if(!el||el.matches('input,select,label,form')||NOW.has(el.dataset.act))return;if(pass.has(el)){pass.delete(el);return}
+const key=JSON.stringify(el.dataset),find=()=>el.isConnected?el:[...document.querySelectorAll(el.tagName)].find(x=>JSON.stringify(x.dataset)===key);
+hold(e,el,sp=>el.prepend(sp),()=>{const t=find();if(t){pass.add(t);t.click()}},ACT.has(el.dataset.act)?MS:700)},true);
 addEventListener('change',e=>{const el=e.target;if(el.type!=='checkbox'||!el.dataset.act)return;if(pass.has(el)){pass.delete(el);return}
 el.disabled=true;hold(e,el,sp=>(el.closest('.sw')||el).before(sp),()=>{el.disabled=false;const t=same(el);if(t){t.checked=el.checked;pass.add(t);t.dispatchEvent(new Event('change',{bubbles:true}))}})},true)}
 </script>
