@@ -2,6 +2,7 @@
 <html data-theme="dark" lang="vi">
 <head>
 <meta charset="utf-8">
+<script>if(window.HTMLFormElement&&!HTMLFormElement.prototype.requestSubmit)HTMLFormElement.prototype.requestSubmit=function(b){if(b)return b.click();const x=document.createElement('input');x.type='submit';x.hidden=true;this.appendChild(x);x.click();this.removeChild(x)};</script>
 <title>iMDM – Hệ thống quản lý thiết bị</title>
 <meta name="claude:search" content="Hệ thống iMDM (iOS Device Management) tiếng Việt hoạt động được: tổng quan, quản lý thiết bị, đăng ký, gia hạn, gỡ MDM, mã kích hoạt, người dùng, nhóm, hồ sơ cấu hình, tín dụng và nhật ký. Dữ liệu lưu trong trình duyệt. Giao diện dashboard quản trị sáng màu.">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
@@ -3368,7 +3369,11 @@ NAV[NAV.length-1][1].unshift(['servers','Máy chủ','monitor']);NAMEOF.servers=
 </script>
 <style id="ux-svdv">.sv-acts{margin-top:4px}.sv-dv{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line)}.sv-dv span,.sv-pick span{min-width:0}.sv-dv small,.sv-pick small{display:block;color:var(--muted)}
 .sv-pick{max-height:45vh;overflow:auto;margin-bottom:12px}.sv-pick label{display:flex;gap:10px;align-items:center;padding:9px 0;border-top:1px solid var(--line);cursor:pointer}</style>
-<style id="ux-load">.sv-load,.ld-in{display:inline-flex;align-items:center;justify-content:center;gap:8px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}.ld-box{display:flex;padding:14px}@keyframes ldr{to{transform:rotate(360deg)}}</style>
+<style id="ux-dly">.dly-rel{position:relative!important}
+.dly,.dly:hover{color:transparent!important;-webkit-text-fill-color:transparent!important;pointer-events:none}
+.dly::before,.dly>:not(.sv-sp){visibility:hidden!important}
+.dly>.sv-sp{position:absolute!important;left:50%;top:50%;margin:-8px 0 0 -8px!important;will-change:transform}</style>
+<style id="ux-load">.sv-load,.ld-in{display:inline-flex;align-items:center;justify-content:center;gap:8px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid rgba(127,127,127,.35);border-color:color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}.ld-box{display:flex;padding:14px}@keyframes ldr{to{transform:rotate(360deg)}}</style>
 <script>
 {if(!document.getElementById('login').hidden){const b=document.getElementById('lbtn');b.classList.add('ld');setTimeout(()=>b.classList.remove('ld'),1200)}
 else{const d=document.createElement('div');d.className='ld-box ld-in';d.innerHTML='<i class="sv-sp"></i> Đang tải dữ liệu…';document.getElementById('view').before(d);setTimeout(()=>d.remove(),1200)}}
@@ -3383,7 +3388,7 @@ else{const d=document.createElement('div');d.className='ld-box ld-in';d.innerHTM
 .sv .tag::before,.sv-bn .tag::before{content:"";display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--fx);margin-right:6px}
 .st-on .tag::before{animation:fxpu 1.5s ease-out infinite}.st-maint .tag::before,.st-off .tag::before{animation:fxbl 1s steps(2,end) infinite}
 .sv.st-off .sv-h svg{color:var(--fx);opacity:.55}.sv.st-maint .sv-h svg{color:var(--fx);animation:fxsh 1.6s ease-in-out infinite}
-.sv-load{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:12.5px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}
+.sv-load{display:inline-flex;align-items:center;gap:8px;font-weight:600;font-size:12.5px}.sv-load i,.sv-sp{display:inline-block;width:16px;height:16px;flex:none;border-radius:50%;border:2.5px solid rgba(127,127,127,.35);border-color:color-mix(in srgb,currentColor 25%,transparent);border-top-color:currentColor;animation:ldr .7s linear infinite}
 #srvov .fx{--fx:#22c55e;width:84px;height:84px;margin:4px auto 16px;border-radius:50%;display:grid;place-items:center;font-size:40px;line-height:1;color:var(--fx);border:3px solid var(--fx);animation:fxin .45s ease-out,fxpu 1.4s .45s ease-out infinite}
 #srvov .fx.maint{--fx:#f59e0b}#srvov .fx.maint span{display:block;animation:ldr 2.4s linear infinite}#srvov .fx.off{--fx:#ef4444;animation:fxin .45s ease-out,fxsh .4s .45s 3}
 @keyframes fxrun{from{transform:translateX(-100%)}to{transform:translateX(100%)}}@keyframes fxst{to{transform:translateX(-22.6px)}}
@@ -3400,15 +3405,16 @@ setTimeout(()=>{delete SVP[id];if(adm()&&(S.servers||[]).some(x=>x.id==id))orig(
 {const MS=1500,pass=new WeakSet(),busy=new WeakSet(),ACT=new Set('unlock applock checkin loc ping trace maint demoplay savefee savemin saveorg pcsave perm wallx kdel del deld rdel pldel ordno'.split(' '));
 const spin=()=>{const i=document.createElement('i');i.className='sv-sp';i.setAttribute('role','status');i.setAttribute('aria-label','Đang xử lý');i.style.marginRight='6px';return i};
 const same=el=>el.isConnected?el:[...document.querySelectorAll('[data-act="'+el.dataset.act+'"]')].find(x=>['id','v','k','s'].every(n=>x.dataset[n]===el.dataset[n]));
+const cover=(el,sp)=>{const cs=getComputedStyle(el);sp.style.color=cs.color;sp.style.marginRight='';if(cs.position==='static')el.classList.add('dly-rel');el.classList.add('dly');el.appendChild(sp);sp.done=()=>el.classList.remove('dly','dly-rel')};
 const hold=(e,key,show,run,ms)=>{e.preventDefault();e.stopImmediatePropagation();if(busy.has(key))return;busy.add(key);const sp=spin();show(sp);const who=S.me;
-setTimeout(()=>{sp.remove();busy.delete(key);if(S.me===who)run()},ms||MS)};
+setTimeout(()=>{sp.remove();if(sp.done)sp.done();busy.delete(key);if(S.me===who)run()},ms||MS)};
 addEventListener('submit',e=>{const f=e.target;if(f.id==='lf'||f.elements.srv)return;if(pass.has(f)){pass.delete(f);return}
 const b=e.submitter||f.querySelector('.btn.pri,[type=submit],button:not([type=button])'),inModal=!!f.closest('#modal');
-hold(e,f,sp=>{if(b){b.prepend(sp);b.style.opacity='.7'}},()=>{if(b)b.style.opacity='';if(!f.isConnected||inModal&&document.getElementById('modal').hidden)return;pass.add(f);f.requestSubmit(b&&b.form===f?b:undefined)})},true);
+hold(e,f,sp=>{if(b)cover(b,sp)},()=>{if(!f.isConnected||inModal&&document.getElementById('modal').hidden)return;pass.add(f);f.requestSubmit(b&&b.form===f?b:undefined)})},true);
 const SEL='button,[role="button"],[data-act],[data-go],[data-x],a[href^="#/"],.logo,.tl,.lg-mob,.lg-brand',NOW=new Set(['copy','wall','shot','logout']);
 addEventListener('click',e=>{const el=e.target.closest(SEL);if(!el||el.matches('input,select,label,form')||NOW.has(el.dataset.act)||el.matches('[data-cp],.ux-copy')||el.dataset.drag||el.type==='submit'&&el.form)return;if(pass.has(el)){pass.delete(el);return}
 const key=JSON.stringify(el.dataset),find=()=>el.isConnected?el:key==='{}'?document.getElementById(el.id):[...document.querySelectorAll(el.tagName)].find(x=>JSON.stringify(x.dataset)===key);
-hold(e,el,sp=>el.prepend(sp),()=>{const t=find();if(t){pass.add(t);t.click()}},ACT.has(el.dataset.act)?MS:700)},true);
+hold(e,el,sp=>cover(el,sp),()=>{const t=find();if(t){pass.add(t);t.click()}},ACT.has(el.dataset.act)?MS:700)},true);
 addEventListener('change',e=>{const el=e.target;if(el.id==='mnav'||el.id==='fs'){if(pass.has(el)){pass.delete(el);return}
 hold(e,el,sp=>el.before(sp),()=>{if(el.isConnected){pass.add(el);el.dispatchEvent(new Event('change',{bubbles:true}))}});return}
 if(el.type!=='checkbox'||!el.dataset.act)return;if(pass.has(el)){pass.delete(el);return}
@@ -3485,7 +3491,7 @@ const redraw=()=>{if(location.hash==='#/visits'&&me()&&!document.activeElement?.
 // Mỗi phiên trình duyệt tính một lượt, chỉ ghi sau khi đã chấp nhận cookie
 const record=async()=>{try{if(JSON.parse(localStorage.getItem('imdm.cookie'))?.v!=='all'||sessionStorage.getItem('imdm.visit'))return;sessionStorage.setItem('imdm.visit','1')}catch(e){return}
 const id=Date.now()+Math.random(),v=data();v.count++;v.real++;v.log.unshift({id,t:Date.now(),ip:'',ua:agent(navigator.userAgent)});v.log.length=Math.min(v.log.length,200);save();redraw();
-let ip='Không lấy được';try{const r=await fetch('https://api64.ipify.org?format=json',{cache:'no-store',signal:AbortSignal.timeout(8000)}),j=await r.json();if(/^[0-9a-f.:]{3,45}$/i.test(j.ip))ip=j.ip}catch(e){}
+let ip='Không lấy được';try{const r=await fetch('https://api64.ipify.org?format=json',{cache:'no-store'}),j=await r.json();if(/^[0-9a-f.:]{3,45}$/i.test(j.ip))ip=j.ip}catch(e){}
 const x=data().log.find(a=>a.id===id);if(x){x.ip=ip;save();redraw()}};
 V.visits=()=>{if(!adm())return '';const v=data(),day=new Date().toDateString();
 return head('Lượt truy cập','Thống kê truy cập trang và địa chỉ IP')+'<div class="vs-g">'+[[v.count,'Tổng lượt hiển thị'],[v.real,'Lượt thực tế ghi nhận'],[v.log.filter(a=>new Date(a.t).toDateString()===day).length,'Hôm nay'],[new Set(v.log.map(a=>a.ip).filter(i=>/[.:]/.test(i))).size,'IP khác nhau']].map(([n,t])=>'<div class="card"><small>'+t+'</small><b>'+num(n)+'</b></div>').join('')+'</div>'+
