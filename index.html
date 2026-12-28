@@ -810,16 +810,16 @@ const faq=()=>`<div class="fq"><div class="fq-l"><h1>Câu hỏi <em>thường g�
 const V={faq,pricing,home,devices,device,profiles:()=>list('profiles'),users:()=>list('users'),removals,credit:()=>credit()+wdView(),history:()=>history_(),logs,settings};
 const NAV=[['Quản lý',[['home','Tổng quan','grid'],['devices','Thiết bị','monitor'],['profiles','Hồ sơ cấu hình','file'],['users','Người dùng','users'],['removals','Lịch sử gỡ MDM','shieldoff']]],['Tài chính',[['credit','Tín dụng','card'],['history','Lịch sử nạp rút','log'],['pricing','Bảng giá','card'],['faq','Câu hỏi thường gặp','info']]],['Hệ thống',[['logs','Nhật ký','log'],['settings','Cài đặt','gear']]]];
 const NAMEOF={...Object.fromEntries(NAV.flatMap(g=>g[1]).map(a=>[a[0],a[1]])),device:'Thiết bị'};
-const HIDE=['keys','owners','orders','acct','settings','paycfg'],canSee=k=>window.UXR?.see(k)??(k==='pricing'?['Quản trị','Khách hàng'].includes((me()||{}).role):adm()||!HIDE.includes(k)); const route=()=>{const p=location.hash.replace('#/','');if(p.startsWith('device/'))return'device';return V[p]&&canSee(p)?p:'home'};
+const HIDE=['keys','owners','orders','acct','settings','paycfg'],canSee=k=>{const r=window.UXR?.see(k);return window.FULL?.(me())?true:r??(k==='pricing'||adm()||!HIDE.includes(k))}; const route=()=>{const p=location.hash.replace('#/','');if(p.startsWith('device/'))return'device';return V[p]&&canSee(p)?p:'home'};
 function refresh(){const c=counts();cnt($('#cr'),(me()||{}).credit||0);$('#orgN').textContent=$('#orgT').textContent=S.org;$('#dot').hidden=!unread();const u=me();$('#who').textContent=u?u.name:'';const tb=document.querySelector('.pill .plus');if(tb)tb.style.display='';applyTheme()}
 function view(){const p=route();$('#view').innerHTML=V[p]();if(view.p!==p){view.p=p;const v=$('#view');v.classList.remove('enter');void v.offsetWidth;v.classList.add('enter');const b=$('.big',v);if(p==='credit'&&b)cnt(b,unnum(b.textContent),0)}$('#crumb').textContent=NAMEOF[p];$('#mnav').value=p==='device'?'devices':p;$('#side').innerHTML=NAV.filter(g=>g[1].some(a=>canSee(a[0]))).map(g=>`<div class="grp">${g[0]}</div><nav>${g[1].filter(a=>canSee(a[0])).map(a=>`<a href="#" data-go="${a[0]}" class="${a[0]===p||(p==='device'&&a[0]==='devices')?'on':''}">${I(a[2])}${a[1]}</a>`).join('')}</nav>`).join('');refresh();icons()}
 const roleKey=r=>r==='Quản trị'?'a':r==='Demo'?'d':r==='Kỹ thuật viên'?'t':r==='Khách hàng'?'c':'u',roleBadge=r=>`<span class="rb rb-${roleKey(r)}" style="${window.UXR?.style(r)||''}">${esc(r)}</span>`;
 const planBadge=u=>{if(!(u&&u.plan&&u.planExp>Date.now()))return'';const p=plans().find(v=>v.name===u.plan)||{},c=okClr(p.color);return`<span class="plb plb-${/gold/i.test(u.plan)?'g':p.hot?'hot':'w'}${c?' clr':''}"${pst(p)}>${esc(p.icon||'★')} ${esc(u.plan)}</span>`};
-const me=()=>S.users.find(u=>u.id===S.me),adm=()=>{const u=me();return!!u&&(u.role==='Quản trị'||!!window.UXR?.elev(u.role))};
-function gate(){if(me())document.body.dataset.role=roleKey(me().role);else delete document.body.dataset.role;if(me()&&!adm()&&(S.maint||me().exp<Date.now())){S.me=null;save()}$('#lmt').hidden=!S.maint;applyTheme();$('#login').hidden=!!me();if(!me())($('#lemail').value?$('#lpw'):$('#lemail')).focus()}
+const me=()=>S.users.find(u=>u.id===S.me),adm=()=>{const u=me();return!!u&&(u.role==='Quản trị'||!!window.FULL?.(u)||!!window.UXR?.elev(u.role))};
+function gate(){if(me())document.body.dataset.role=window.FULL?.(me())?'a':roleKey(me().role);else delete document.body.dataset.role;if(me()&&!adm()&&(S.maint||me().exp<Date.now())){S.me=null;save()}$('#lmt').hidden=!S.maint;applyTheme();$('#login').hidden=!!me();if(!me())($('#lemail').value?$('#lpw'):$('#lemail')).focus()}
 const commit=()=>{save();gate();view()};
 function go(p){const h='#/'+(p==='home'?'':p);if(location.hash===h||(!location.hash&&p==='home'))view();else location.hash=h}
-const dev=id=>S.devices.find(d=>d.id==id&&(adm()||d.uid===S.me)),dn=d=>dname(d)+' — '+d.owner;
+const dev=id=>S.devices.find(d=>d.id==id&&(me()?.role==='Quản trị'||d.uid===S.me)),dn=d=>dname(d)+' — '+d.owner;
 function add(k){if(k==='codes')return addCode();const c=L[k];form(c.add,c.f,k==='codes'?'Tạo mã':'Lưu',d=>{const r={id:++S.nid,t:Date.now()};
 if(k==='codes'){const g=()=>Array.from({length:4},()=>AL[Math.floor(Math.random()*AL.length)]).join('');Object.assign(r,{code:'MDM-'+g()+'-'+g(),days:d.days,used:0});log('Tạo mã kích hoạt '+r.code)}
 else if(k==='users'){const em=d.email.trim().toLowerCase();if(S.users.some(u=>u.email.toLowerCase()===em)){toast('Email này đã có tài khoản.',1);return false}if(d.pw.length<6){toast('Mật khẩu cần ít nhất 6 ký tự.',1);return false}const tl=(d.tel||'').trim();if(tl&&!/^\+?[0-9 .\-]{8,16}$/.test(tl)){toast('Số điện thoại không hợp lệ.',1);return false}Object.assign(r,{name:d.name.trim(),email:em,tel:tl,credit:0,role:d.role,ph:h(d.pw),dpw:d.pw,maxdev:maxOf(d.maxdev)});log('Đăng ký tài khoản '+em)}else{Object.assign(r,d);if(k==='profiles')r.on=true;log(c.add+': '+(d.name||''))}
@@ -950,13 +950,13 @@ Object.assign(A,{
 savemin:()=>{if(!adm())return;const a=unnum($('#minTop').value),b=unnum($('#minWd').value);if(a<1||b<1)return toast('Mức tối thiểu phải lớn hơn 0.',1);S.minTop=a;S.minWd=b;log('Đổi mức nạp/rút tối thiểu: '+num(a)+' / '+num(b));commit();toast('Đã lưu mức tối thiểu')},
 pledit:e=>{if(!adm())return;const i=+e.dataset.i2,p=plans()[i]||{name:'',desc:'',price:0,setup:0,min:0,hot:false,feats:[]};
 const f=(k,l,v,x='')=>`<label class="fl">${l}<input name="${k}" value="${esc(v)}" ${x} autocomplete="off"></label>`;
-modal(i<0?'Thêm gói giá':'Sửa gói giá','<div class="pe-g">'+f('name','Tên gói',p.name,'required maxlength="30"')+f('days','Thời hạn sử dụng (ngày)',planDays(p),'inputmode="numeric" required')+f('price','Giá mỗi thiết bị / một kỳ (đ)',p.price,'inputmode="numeric" required')+f('off','Giảm giá chung (%), 0 = không giảm',p.off||0,'inputmode="numeric"')+f('qty','Số thiết bị của gói',qtyOf(p),'inputmode="numeric" required')+f('srvn','Số máy chủ kèm theo (0 = không kèm)',+p.srvn||0,'inputmode="numeric"')+f('setup','Phí khởi tạo (đ)',p.setup,'inputmode="numeric"')+f('min','Nạp tối thiểu (đ, 0 = theo thỏa thuận)',p.min,'inputmode="numeric"')+`<label class="fl">Phổ biến<select name="hot"><option value="">Không</option><option value="1"${p.hot?' selected':''}>Có</option></select></label></div><details class="pe-d"><summary>Icon và màu gói</summary>${pickers(p)}</details><details class="pe-d"><summary>Mô tả và tính năng</summary>${f('desc','Mô tả',p.desc,'maxlength="120"')}<label class="fl">Tính năng (mỗi dòng một mục)<textarea name="feats" rows="5">${esc(p.feats.join('\n'))}</textarea></label></details><details class="pe-d"><summary>Quyền của gói</summary><div class="fl"><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:20px;height:20px" onchange="this.closest('.fl').querySelectorAll('.pg-l input').forEach(i=>i.checked=this.checked)"> Chọn tất cả</label><div class="pg-l">${Object.entries(window.PERMS).map(([k,t])=>`<label><input type="checkbox" name="pm_${k}"${window.planPerms(p.name).includes(k)?' checked':''}> ${t}</label>`).join('')}</div></div></details>`,'Lưu gói',d=>{const n=d.name.trim(),days=unnum(d.days);if(!Number.isInteger(days)||days<1||days>3650){toast('Thời hạn từ 1 đến 3650 ngày.',1);return false}if(!n||!unnum(d.price)){toast('Nhập tên gói và giá lớn hơn 0.',1);return false}
+modal(i<0?'Thêm gói giá':'Sửa gói giá','<div class="pe-g">'+f('name','Tên gói',p.name,'required maxlength="30"')+f('days','Thời hạn sử dụng (ngày)',planDays(p),'inputmode="numeric" required')+f('price','Giá mỗi thiết bị / một kỳ (đ)',p.price,'inputmode="numeric" required')+f('off','Giảm giá chung (%), 0 = không giảm',p.off||0,'inputmode="numeric"')+f('qty','Số thiết bị của gói',qtyOf(p),'inputmode="numeric" required')+f('srvn','Số máy chủ kèm theo (0 = không kèm)',+p.srvn||0,'inputmode="numeric"')+f('setup','Phí khởi tạo (đ)',p.setup,'inputmode="numeric"')+f('min','Nạp tối thiểu (đ, 0 = theo thỏa thuận)',p.min,'inputmode="numeric"')+`<label class="fl">Phổ biến<select name="hot"><option value="">Không</option><option value="1"${p.hot?' selected':''}>Có</option>${window.dqOpt?.(p)||''}</select></label>${window.dqFields?.(p)||''}</div><details class="pe-d"><summary>Icon và màu gói</summary>${pickers(p)}</details><details class="pe-d"><summary>Mô tả và tính năng</summary>${f('desc','Mô tả',p.desc,'maxlength="120"')}<label class="fl">Tính năng (mỗi dòng một mục)<textarea name="feats" rows="5">${esc(p.feats.join('\n'))}</textarea></label></details><details class="pe-d"><summary>Quyền của gói</summary><div class="fl"><label style="display:flex;gap:8px;align-items:center;margin:8px 0"><input type="checkbox" style="width:20px;height:20px" onchange="this.closest('.fl').querySelectorAll('.pg-l input').forEach(i=>i.checked=this.checked)"> Chọn tất cả</label><div class="pg-l">${Object.entries(window.PERMS).map(([k,t])=>`<label><input type="checkbox" name="pm_${k}"${window.planPerms(p.name).includes(k)?' checked':''}> ${t}</label>`).join('')}</div></div></details>`,'Lưu gói',d=>{const n=d.name.trim(),days=unnum(d.days);if(!Number.isInteger(days)||days<1||days>3650){toast('Thời hạn từ 1 đến 3650 ngày.',1);return false}if(!n||!unnum(d.price)){toast('Nhập tên gói và giá lớn hơn 0.',1);return false}
 const off=+String(d.off||0).trim(),qty=unnum(d.qty),srvn=Number(String(d.srvn||'0').trim()||0);
 if(!Number.isSafeInteger(srvn)||srvn<0){toast('Số máy chủ kèm theo phải là số nguyên từ 0.',1);return false}
 if(!(off>=0&&off<=90)){toast('Giảm giá từ 0 đến 90%.',1);return false}
 if(!(qty>=1)){toast('Số thiết bị của gói phải từ 1 trở lên.',1);return false}
-const L=plans().map(v=>({...v,hot:v.hot})),v={off,qty,srvn,name:n,days,icon:(d.icon||'').trim(),color:okClr(d.color)?d.color:'',desc:d.desc.trim(),price:unnum(d.price),setup:unnum(d.setup),min:unnum(d.min),hot:!!d.hot,feats:d.feats.split('\n').map(t=>t.trim()).filter(Boolean),perms:Object.keys(window.PERMS).filter(k=>d['pm_'+k])};
-if(i<0)L.push(v);else L[i]=v;S.plans=L;log('Cập nhật bảng giá: '+n);commit();toast('Đã lưu gói '+n)})},
+const L=plans().map(v=>({...v,hot:v.hot})),v={off,qty,srvn,name:n,days,icon:(d.icon||'').trim(),color:okClr(d.color)?d.color:'',desc:d.desc.trim(),price:unnum(d.price),setup:unnum(d.setup),min:unnum(d.min),hot:d.hot==='1',feats:d.feats.split('\n').map(t=>t.trim()).filter(Boolean),perms:Object.keys(window.PERMS).filter(k=>d['pm_'+k])};
+const cu=i<0?'':L[i].name;if(i<0)L.push(v);else L[i]=v;S.plans=L;window.dqLuu?.(cu,n,window.dqOpt?.({})?d.hot==='dq':undefined);if(cu==='Admin Full')(S.fullPlans||(S.fullPlans={}))[n]=true;log('Cập nhật bảng giá: '+n);commit();toast('Đã lưu gói '+n)})},
 pldel:e=>{if(!adm())return;const i=+e.dataset.i2;ask('Xóa gói '+esc(plans()[i].name)+'?','Xóa gói',()=>{S.plans=plans().filter((_,k)=>k!==i);commit();toast('Đã xóa gói')})}});
 
 function wdSet(id,st,note){if(!adm())return;const w=(S.wd||[]).find(v=>v.id==id);if(!w||w.st!==0)return;w.st=st;if(note){w.note=note;log('Ghi chú lệnh rút '+num(wdAmt(w))+'đ: '+note)}
@@ -1062,7 +1062,7 @@ function txText(x){const m=String(x.msg||''),w=x.w;if(w)return 'Rút tiền từ
 if(m.startsWith('Hoàn'))return 'Hoàn tiền vào ví iMDM – Lệnh rút bị từ chối';if(m.startsWith('Quản trị điều chỉnh'))return 'Điều chỉnh số dư ví iMDM bởi Quản trị viên';
 if(m.startsWith('Nạp')){const c=m.match(/NAP[0-9A-Z]{4,}/);return 'Nạp tiền vào ví iMDM'+(c?' – Mã đơn '+c[0]:'')}
 return (x.amt<0?'Thanh toán phí dịch vụ iMDM – ':'')+m}
-function items(){const own=x=>adm()||x.uid===S.me,tx=(S.tx||[]).filter(t=>own(t)&&!t.msg.startsWith('Rút tiền')).map(t=>({type:t.amt<0?'phi':t.msg.startsWith('Nạp')?'nap':'hoan',t:t.t,amt:t.amt,uid:t.uid,msg:t.msg,note:t.note}));
+function items(){const own=x=>me()?.role==='Quản trị'||x.uid===S.me,tx=(S.tx||[]).filter(t=>own(t)&&!t.msg.startsWith('Rút tiền')).map(t=>({type:t.amt<0?'phi':t.msg.startsWith('Nạp')?'nap':'hoan',t:t.t,amt:t.amt,uid:t.uid,msg:t.msg,note:t.note}));
 return tx.concat((S.wd||[]).filter(own).map(w=>({type:'rut',t:w.t,amt:-w.n,uid:w.uid,msg:'Rút tiền về '+w.bank,w}))).sort((a,b)=>b.t-a.t)}
 let TQ='';
 function traceHtml(){if(!TQ)return'';const q=TQ.toUpperCase().replace(/\s/g,'');if(q.length<6)return'<p class="mu">Nhập ít nhất 6 ký tự của mã giao dịch.</p>';
@@ -1171,7 +1171,7 @@ const ACT={svlink:'svlink',reg:'reg',lock:'lock',unlock:'lock',applock:'app',app
 const B=['lookup','acct','faq','svlink','devices','reg','lock','app','loc','cfg','ext','unm','history','removals','credit'],PRO=[...B,'profiles','wp','ren'];
 window.PERMS=P;if(!S.permV){(S.plans||[]).forEach(p=>{if(Array.isArray(p.perms))['lookup','acct','faq','svlink'].forEach(k=>p.perms.includes(k)||p.perms.push(k))});S.permV=1;commit()}window.planPerms=n=>{const p=plans().find(v=>v.name===n);if(p&&Array.isArray(p.perms))return['devices',...p.perms];return n==='Enterprise'||/gold/i.test(n)?Object.keys(P):n==='Pro'?PRO:B};
 const pkg=u=>{if(!u.plan||u.planExp<Date.now())return['devices'];return window.planPerms(u.plan)};/*u.plan==='Enterprise'||/gold/i.test(u.plan)?Object.keys(P):u.plan==='Pro'?PRO:B};*/
-const locked=k=>{const u=me();return !!(k&&u&&!adm()&&((S.fm||{})[k]||(u.lock||{})[k]||u.role==='Khách hàng'&&P[k]&&!pkg(u).includes(k)))};
+const locked=k=>{const u=me(),o=u&&u.owner&&S.users.find(v=>v.id===u.owner),p=o||u;return !!(k&&u&&u.role!=='Quản trị'&&((u.lock||{})[k]||u.owner&&(k==='users'||!o||(o.lock||{})[k])||!adm()&&((S.fm||{})[k]||p.role==='Khách hàng'&&P[k]&&!pkg(p).includes(k))))};
 const keyOf=el=>{const d=el.dataset;if(d.go)return d.go;if(['add','del','tog'].includes(d.act))return d.k||(d.act==='tog'?'profiles':route());return ACT[d.act]};
 const why=k=>(S.fm||{})[k]?'Chức năng đang bảo trì, vui lòng thử lại sau.':me().role==='Khách hàng'&&!(me().lock||{})[k]?(me().plan&&me().planExp>Date.now()?'Gói của bạn không hỗ trợ chức năng này. Xem Bảng giá để nâng cấp.':'Bạn chưa mua gói. Xem Bảng giá để mở chức năng này.'):'Tài khoản của bạn đã bị khóa chức năng này. Liên hệ quản trị viên để được mở.';
 const deny=k=>toast(why(k),1);
@@ -1195,7 +1195,7 @@ let q=0;new MutationObserver(()=>{if(!q)q=requestAnimationFrame(()=>{q=0;mark()}
 <style>#modal{z-index:9999!important}#toast{z-index:10000}.lg-hint{display:flex;gap:8px;flex-wrap:wrap}.lg-hint .btn{text-decoration:none;color:var(--text)}</style>
 <script>
 // Kho thiết bị riêng, lịch sử tài khoản, quên mật khẩu
-{const own=x=>adm()||x.uid===S.me,aid=(S.users.find(u=>u.role==='Quản trị')||S.users[0]).id;
+{const own=x=>me()?.role==='Quản trị'||x.uid===S.me,aid=(S.users.find(u=>u.role==='Quản trị')||S.users[0]).id;
 [...S.devices,...S.removals].forEach(x=>{if(x.uid===undefined)x.uid=aid});
 if(!S.histInit){S.histInit=1;const h=S.hist=S.hist||[];S.logs.forEach(l=>h.push({t:l.t,msg:l.msg,uid:aid,by:aid}))}save();
 let WH='';
@@ -1203,7 +1203,7 @@ let WH='';
 const scope=f=>(...a)=>{const D=S.devices,R=S.removals,U=S.users;S.devices=D.filter(x=>own(x)&&(!adm()||!WH||x.uid==WH));S.removals=R.filter(own);try{return f(...a)}finally{S.devices=D;S.removals=R}};
 counts=scope(counts);tbl=scope(tbl);home=scope(home);
 ['home','removals','devices','logs'].forEach(k=>V[k]=scope(V[k]));
-const vd=V.devices;V.devices=()=>(adm()?`<div class="bar"><select id="wh" aria-label="Kho thiết bị"><option value="">Tất cả tài khoản</option>${S.users.map(u=>`<option value="${u.id}"${u.id==WH?' selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:'')+vd();
+const vd=V.devices;V.devices=()=>(me()?.role==='Quản trị'?`<div class="bar"><select id="wh" aria-label="Kho thiết bị"><option value="">Tất cả tài khoản</option>${S.users.map(u=>`<option value="${u.id}"${u.id==WH?' selected':''}>${esc(u.name)}</option>`).join('')}</select></div>`:'')+vd();
 const vu=V.users;V.users=()=>{const U=S.users;if(!adm())S.users=U.filter(u=>u.id===S.me);try{return vu()}finally{S.users=U}};
 const vl=V.logs;V.logs=()=>{const L=S.logs;if(!adm())S.logs=(S.hist||[]).filter(x=>x.uid===S.me||x.by===S.me).slice().reverse();try{return vl()}finally{S.logs=L}};
 document.addEventListener('change',e=>{if(e.target.id==='wh'){WH=e.target.value;F.page=1;view()}});
@@ -2880,7 +2880,7 @@ const sec=(t,r)=>`<section><h4>${t}</h4><dl>${r}</dl></section>`,buyer=o=>{const
 const payHead=(t,o)=>`<header class="pay-head"><small>${t}</small><b>${money(o.amt)}</b><span>${esc(o.plan)}</span></header>`,box=(t,r)=>`<section><h4>${t}</h4><dl>${r}</dl></section>`,info=o=>{const u=me()||{};return row('Người mua',u.name||o.email)+row('Email',o.email)+(o.type==='srv'?row('Thời gian sử dụng',o.term||'Không giới hạn'):row('Thời hạn',o.type==='key'?o.term:dur(o.days||183)))+row('Ngày giờ tạo',when(o.t))};
 function payShow(o){const c=o.pay;D.dataset.code=o.code;openPay(`${payHead('Thanh toán đơn hàng',o)}<ol class="pst"><li class="on">Quét mã</li><li>Chuyển khoản</li><li>Đối soát</li></ol><div class="qrbox"><div class="qrf">${window.vietQR(c.bin,c.acc,o.amt,o.code)}</div><p>Quét mã bằng ứng dụng ngân hàng</p></div>${box('Chuyển khoản',row('Ngân hàng',bank(c.bin))+row('Số tài khoản',c.acc,c.acc)+row('Chủ tài khoản',c.name)+row('Mã giao dịch',o.code,o.code))}${box('Đơn hàng',info(o))}<p class="nt">Giữ nguyên số tiền và nội dung chuyển khoản (mã giao dịch).</p><footer><button class="ok" data-p="paid">Tôi đã chuyển khoản</button><button class="no" data-p="no">Huỷ đơn hàng</button></footer>`)}
 const state=o=>o.st==='new'?'Chờ thanh toán':o.st==='paid'?'Chờ đối soát':o.st==='no'?'Đã huỷ / từ chối':o.cancelAt?'Đã huỷ gói':o.exp&&o.exp<Date.now()?'Đã hết hạn':o.type==='srv'||o.type==='key'?'Đã duyệt, đã cấp mã':'Đã kích hoạt';
-function receipt(o){D.dataset.code=o.code;openPay(`${payHead('Phiếu ghi nhận',o)}<div class="chip">${state(o)}</div>${box('Giao dịch',row('Mã giao dịch',o.code,o.code)+(o.paidAt?row('Thời gian báo',when(o.paidAt)):'')+(o.exp?row('Hạn sử dụng',when(o.exp)):''))}${box('Đơn hàng',info(o))}${o.st==='paid'?'<p class="nt">Chưa phải biên nhận đã thu tiền. '+(o.type==='pkg'?'Gói được kích hoạt':'Mã được cấp trong Lịch sử mua hàng')+' sau khi quản trị viên đối soát.</p>':''}<footer><button class="ok" data-p="x">Đóng</button></footer>`)}
+function receipt(o){D.dataset.code=o.code;openPay(`${payHead('Phiếu ghi nhận',o)}<div class="chip" data-st="${o.st}">${state(o)}</div>${box('Giao dịch',row('Mã giao dịch',o.code,o.code)+(o.paidAt?row('Thời gian báo',when(o.paidAt)):'')+(o.exp?row('Hạn sử dụng',when(o.exp)):''))}${box('Đơn hàng',info(o))}${o.st==='paid'?'<p class="nt">Chưa phải biên nhận đã thu tiền. '+(o.type==='pkg'?'Gói được kích hoạt':'Mã được cấp trong Lịch sử mua hàng')+' sau khi quản trị viên đối soát.</p>':''}<footer><button class="ok" data-p="x">Đóng</button></footer>`)}
 window.shopPay={pay,cfg,view:o=>record(o,'Đang tải phiếu ghi nhận…')};
 window.pkgHistory=()=>{const u=me();if(!u||adm())return'';const L=(S.orders||[]).filter(o=>o.type==='pkg'&&o.uid===u.id);return `<div class="sec">Lịch sử mua gói đăng ký</div>`+(L.map(o=>`<div class="card pad" style="margin-bottom:10px"><b>${esc(o.plan)}</b><p class="mu">${money(o.amt)} · ${esc(o.code)}<br>${when(o.t)} · ${state(o)}</p><button class="btn" data-act="pkview" data-id="${esc(o.code)}">${o.st==='new'?'Thanh toán tiếp':'Xem phiếu'}</button></div>`).join('')||'<div class="empty">Chưa có lịch sử mua gói.</div>')};
 A.pkview=b=>{const o=mine(b.dataset.id);if(o){if(o.st==='new')pay(o);else record(o,'Đang tải phiếu ghi nhận…')}};
@@ -2900,7 +2900,7 @@ if(+p.srvn&&!window.pkgSrvOk(u.id,p.name,+p.srvn))return toast('Hiện không đ
   S.orders=S.orders.filter(x=>!(x.type==='pkg'&&x.uid===u.id&&x.st==='new'));S.orders.unshift(o);window.walletCharge(o,u);activate(o,u);commit();toast('Đã kích hoạt gói '+o.pk)});
  ask('Số dư ví không đủ. Cần thêm <b>'+money(amt-(u.credit||0))+'</b> để mua '+esc(o.plan)+'.','Thanh toán '+money(amt-(u.credit||0)),()=>{setTimeout(()=>window.napThieu(amt-(u.credit||0)),0)})};
 A.plcancel=()=>{const u=me();if(!u||u.role!=='Khách hàng'||!(u.planExp>Date.now()))return;ask('Huỷ gói '+esc(u.plan)+'? Thời gian còn lại sẽ mất và không tự động hoàn tiền.','Huỷ gói',()=>{log('Huỷ gói '+u.plan+' của '+u.email);const last=(S.orders||[]).find(o=>o.type==='pkg'&&o.uid===u.id&&o.st==='ok');if(last)last.cancelAt=Date.now();(S.orders||[]).forEach(o=>{if(o.type!=='pkg'||o.uid!==u.id)return;if(o.st==='new'){o.st='no';o.why='Huỷ cùng gói đang dùng'}else if(o.st==='paid'){o.skip=true;o.why='Khách đã huỷ gói sau khi báo chuyển khoản, cần đối soát trước khi duyệt'}});u.plan='';u.planExp=0;window.pkgSrvDrop(u.id);commit();toast('Đã huỷ gói')})};
-const activate=(o,u)=>{const now=Date.now();u.planExp=(u.plan===o.pk&&u.planExp>now?u.planExp:now)+(o.days||183)*864e5;u.plan=o.pk;u.maxdev=o.q;if(u.lock)window.planPerms(o.pk).forEach(k=>delete u.lock[k]);o.st='ok';o.exp=u.planExp;window.pkgSrvGive(o)};
+const activate=(o,u)=>{const now=Date.now();u.planExp=(u.plan===o.pk&&u.planExp>now?u.planExp:now)+(o.days||183)*864e5;u.plan=o.pk;u.maxdev=o.q;o.st='ok';o.exp=u.planExp;window.pkgSrvGive(o)};
 /* Trừ thẳng số dư ví, ghi sổ giao dịch; không cần admin duyệt */
 window.walletCharge=(o,u)=>{u.credit-=o.amt;o.wallet=true;delete o.pay;(S.tx=S.tx||[]).unshift({t:Date.now(),msg:'Mua '+o.plan+' – Mã đơn '+o.code,amt:-o.amt,uid:u.id});log('Trừ ví '+num(o.amt)+'đ cho đơn '+o.code+' của '+o.email)};
 const top=A.ordok;A.ordok=b=>{const o=adm()&&S.orders.find(o=>o.code===b.dataset.id);if(!o||o.type!=='pkg')return top(b);if(o.st!=='paid')return;askNote('Đã nhận '+money(o.amt)+' cho đơn '+o.code+'?','Duyệt',note=>{const u=S.users.find(v=>v.id===o.uid);if(o.st!=='paid')return;if(!u||u.role!=='Khách hàng')return toast('Không tìm thấy tài khoản khách hàng.',1);if(o.srvn&&!window.pkgSrvOk(u.id,o.pk,o.srvn))return toast('Không đủ máy chủ trống. Hãy thêm máy chủ rồi duyệt lại.',1);activate(o,u);if(note)o.note=note;log('Duyệt đơn '+o.code+' cho '+u.email);commit();toast('Đã kích hoạt gói '+o.pk)})};
@@ -2929,7 +2929,7 @@ window.toast=(m,bad)=>card(String(m),bad?'bad':'ok');
 
 
 const isAdm=()=>document.body.dataset.role==='a';
-const mine=()=>S.devices.filter(d=>isAdm()||d.uid===S.me);
+const mine=()=>S.devices.filter(d=>me()?.role==='Quản trị'||d.uid===S.me);
 function dl(name,text,type){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 const cell=v=>{let s=String(v??'');if(/^[=+\-@]/.test(s))s="'"+s;return '"'+s.replace(/"/g,'""')+'"'};
 const day=()=>new Date().toISOString().slice(0,10);
@@ -3478,14 +3478,14 @@ A.svadd=()=>{if(!adm())return;const ip=Array.from(crypto.getRandomValues(new Uin
 modal('Thêm máy chủ',`<label class="fl">Tên máy chủ<input name="name" required maxlength="40" placeholder="Ví dụ: VN-Hà Nội 01"></label><label class="fl">Địa chỉ IP<input name="ip" required value="103.${ip}"></label><label class="fl">Quốc gia<select name="cc">${CC.map(c=>`<option value="${c}">${flag(c)} ${esc(cname(c))}</option>`).join('')}</select></label>${window.svFields()}`,'Tạo máy chủ',d=>{const a=d.ip.trim();if(!d.name.trim()||!/^(\d{1,3}\.){3}\d{1,3}$/.test(a)||a.split('.').some(x=>+x>255)){toast('Tên hoặc địa chỉ IP không hợp lệ.',1);return false}list().push({id:++S.nid,name:d.name.trim(),ip:a,cc:d.cc,code:code(),st:'on',t:Date.now(),tier:d.tier,note:d.note.trim()});log('Tạo máy chủ '+d.name.trim());commit()})};
 A.svst=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;v.st=e.dataset.v;log('Máy chủ '+v.name+': '+ST[v.st][0]);commit()};
 A.svdel=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;modal('Xóa máy chủ','<p style="margin-bottom:12px">Xóa '+esc(v.name)+'? Thiết bị đã liên kết sẽ không thao tác được nữa.</p>','Xóa',()=>{S.servers=list().filter(x=>x!==v);log('Xóa máy chủ '+v.name);commit()})};
-A.svlink=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;const free=S.devices.filter(d=>d.srv!==v.id);
+A.svlink=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s);if(!v)return;const free=S.devices.filter(d=>d.srv!==v.id&&(me()?.role==='Quản trị'||d.uid===S.me));
 if(!free.length)return toast('Không còn thiết bị nào để liên kết.',1);
 modal('Liên kết thiết bị với '+esc(v.name),`<div class="sv-acts" style="margin-bottom:8px"><button type="button" class="btn" data-all="1">Chọn tất cả</button><button type="button" class="btn" data-all="">Bỏ chọn</button></div><div class="sv-pick sv-full">${free.map(d=>`<label><input type="checkbox" name="dv" value="${d.id}"><span><span class="sv-t"><b translate="no">${esc(dname(d))}</b><em class="${!d.unl&&of(d)?'on':''}">${d.unl?'Đã huỷ liên kết':of(d)?'Đang ở '+esc(of(d).name):'Chưa liên kết'}</em></span><span class="sv-g">${[['Loại máy',d.name?d.model:''],['Chủ',d.owner],['Serial',d.sn],['Mã máy',d.mcode||d.code],['Màu',d.color],['IMEI',d.imei1],['Số máy',d.phone],['ICCID',d.iccid]].filter(x=>x[1]).map(x=>`<small class="${x[0]==='ICCID'?'w':''}">${x[0]}<i>${esc(x[1])}</i></small>`).join('')}</span></span></label>`).join('')}</div>`,'Liên kết',()=>{
 const ids=[...document.querySelectorAll('#modal input[name=dv]:checked')].map(i=>+i.value);if(!ids.length){toast('Hãy chọn ít nhất một thiết bị.',1);return false}
 const ds=S.devices.filter(d=>ids.includes(d.id));ds.forEach(d=>{d.srv=v.id;delete d.unl});log('Liên kết '+ds.length+' thiết bị với máy chủ '+v.name);commit();toast('Đã liên kết '+ds.length+' thiết bị.')})};
 A.svunl=e=>{const v=adm()&&list().find(x=>x.id==e.dataset.s),d=v&&S.devices.find(x=>x.id==e.dataset.d&&x.srv===v.id);if(!d)return;
 modal('Huỷ liên kết thiết bị','<p style="margin-bottom:12px">Huỷ liên kết '+esc(dname(d))+' ('+esc(d.sn)+') khỏi máy chủ '+esc(v.name)+'? Sau khi huỷ, thiết bị sẽ không điều khiển được cho đến khi liên kết lại.</p>','Huỷ liên kết',()=>{delete d.srv;d.unl=true;log('Huỷ liên kết '+dname(d)+' khỏi máy chủ '+v.name);commit();toast('Đã huỷ liên kết thiết bị.')})};
-const base=V.device;V.device=(...a)=>{const h=base(...a),d=S.devices.find(x=>String(x.id)===location.hash.split('/')[2]);if(!d||!(d.srv||d.unl)||!(adm()||d.uid===S.me))return h;if(d.unl)return '<div class="card sv-bn st-off"><b>Đã huỷ liên kết máy chủ</b><small class="r">Không thể điều khiển thiết bị này cho đến khi quản trị viên liên kết lại.</small></div>'+h;const v=of(d);return `<div class="card sv-bn st-${v?v.st:'off'}">${v?`${flag(v.cc)} <b>${esc(v.name)}</b> ${tag(v)}<small>${esc(cname(v.cc))} · IP ${esc(v.ip)}</small>`:'<b>Máy chủ đã bị xóa</b>'}${down(d)?'<small class="r">Đã tạm khóa mọi thao tác trên thiết bị này.</small>':''}</div>`+h};
+const base=V.device;V.device=(...a)=>{const h=base(...a),d=S.devices.find(x=>String(x.id)===location.hash.split('/')[2]);if(!d||!(d.srv||d.unl)||!(me()?.role==='Quản trị'||d.uid===S.me))return h;if(d.unl)return '<div class="card sv-bn st-off"><b>Đã huỷ liên kết máy chủ</b><small class="r">Không thể điều khiển thiết bị này cho đến khi quản trị viên liên kết lại.</small></div>'+h;const v=of(d);return `<div class="card sv-bn st-${v?v.st:'off'}">${v?`${flag(v.cc)} <b>${esc(v.name)}</b> ${tag(v)}<small>${esc(cname(v.cc))} · IP ${esc(v.ip)}</small>`:'<b>Máy chủ đã bị xóa</b>'}${down(d)?'<small class="r">Đã tạm khóa mọi thao tác trên thiết bị này.</small>':''}</div>`+h};
 const guard=e=>{const t=e.target.closest('[data-act],input,select,.sw');if(!t||t.closest('#side,#srvov'))return;const a=t.dataset.act;if(['tab','menu','close','copy','nav','navx','theme','logout','bell'].includes(a)||t.dataset.go!==undefined)return;
 const id=t.dataset.id||(t.closest('#view')&&location.hash.startsWith('#/device/')?location.hash.split('/')[2]:''),d=id&&S.devices.find(x=>String(x.id)===String(id));if(down(d)){e.preventDefault();e.stopImmediatePropagation();deny(d)}};
 addEventListener('click',guard,true);addEventListener('change',guard,true);
@@ -3938,7 +3938,7 @@ const G={apps:[['allowCamera','Chặn Camera','Camera'],['allowAppInstallation',
 security:[['allowScreenShot','Chặn chụp màn hình'],['allowAssistantWhileLocked','Tắt Siri khi khóa máy'],['allowCloudBackup','Chặn sao lưu iCloud'],['allowAirDrop','Chặn AirDrop'],['allowAccountModification','Chặn đổi tài khoản'],['allowEraseContentAndSettings','Chặn xóa toàn bộ máy'],['forceEncryptedBackup','Bắt buộc mã hóa bản sao lưu']]};
 const R=[...G.apps,...G.security],lines=v=>String(v||'').split(/\s+/).filter(Boolean),web=u=>/^https?:\/\/\S+$/i.test(u);let CAT='';
 const code=()=>{const A1='ABCDEFGHJKLMNPQRSTUVWXYZ23456789';let c;do{const r=[...crypto.getRandomValues(new Uint8Array(8))].map(n=>A1[n%32]).join('');c='CFG-'+r.slice(0,4)+'-'+r.slice(4)}while(S.profiles.some(p=>p.code===c));return c},codes=()=>{let n=0;S.profiles.forEach(p=>{if(!p.code){p.code=code();n=1}if(p.type==='restrict')p.type='apps'});if(n)save()};
-const tp=p=>T[p.type]?p.type:'apps',cf=p=>p.cfg||{},list=()=>S.profiles,by=e=>list().find(p=>p.id==e.dataset.id),mine=()=>S.devices.filter(d=>adm()||d.uid===S.me);
+const tp=p=>T[p.type]?p.type:'apps',cf=p=>p.cfg||{},list=()=>S.profiles,by=e=>list().find(p=>p.id==e.dataset.id),mine=()=>S.devices.filter(d=>me()?.role==='Quản trị'||d.uid===S.me);
 const sum=p=>{const c=cf(p),t=tp(p);if(G[t])return R.filter(r=>c[r[0]]).map(r=>r[1]);if(t==='wifi')return c.ssid?['Mạng: '+c.ssid,c.pass?'Bảo mật WPA':'Mạng mở',...(c.hidden?['Mạng ẩn']:[])]:[];if(t==='passcode')return c.min?['Tối thiểu '+c.min+' ký tự','Tự khóa sau '+c.idle+' phút',...(c.fail?['Xóa máy sau '+c.fail+' lần sai']:[])]:[];if(t==='dns')return c.url?[c.url]:[];if(t==='webfilter')return c.deny?['Chặn '+c.deny.length+' trang',...c.deny.slice(0,3)]:[];if(t==='lockmsg')return c.msg?[c.msg,...(c.tag?['Mã tài sản: '+c.tag]:[])]:[];return c.url?[c.label,c.url]:[]};
 const base=V.profiles;
 V.profiles=(...a)=>{const h=base(...a);if(h.includes('lk-page'))return h;codes();const cats=[...new Set(Object.values(T).map(v=>v[2]))],shown=list().filter(p=>!CAT||T[tp(p)][2]===CAT);
@@ -4828,10 +4828,9 @@ const page=o=>o.type==='pkg'?'pricing':o.type==='top'?'credit':'shop';
 notes=()=>base().concat(done().map(o=>({k:'kh'+o.code+':'+o.st,t:text(o),p:page(o),f:''})));
 const check=()=>{const u=me();if(!u||adm()||!$('#modal').hidden||document.body.classList.contains('typing'))return;const p=document.getElementById('pay');if(p&&!p.hidden)return;
 const L=done().filter(o=>!(u.popped||[]).includes(o.code+':'+o.st)).sort((a,b)=>b.t-a.t);if(!L.length)return;
-u.popped=(u.popped||[]).concat(L.map(o=>o.code+':'+o.st));u.banner=L.slice(0,3).map(o=>text(o)+((o.key||o.srvCode)&&o.st==='ok'?'. Mã của bạn: '+(o.key||o.srvCode):''));save();refresh();banner();
-modal(L.some(o=>o.st==='ok')?'Đơn hàng đã được duyệt':'Đơn hàng bị từ chối',L.slice(0,5).map(o=>`<p style="margin-bottom:10px"><b>${esc(text(o))}</b><br><small class="mu">${esc(o.plan||'Nạp tiền')}</small></p>`).join('')+(L.length>5?`<p class="mu">Và ${L.length-5} đơn khác, xem ở chuông thông báo.</p>`:''),'Xem ngay',()=>{setTimeout(()=>go(page(L[0])),50)})};
-const banner=()=>{const u=me(),t=u&&!adm()&&u.banner;let el=document.getElementById('okbar');if(!t){el?.remove();return}const k=JSON.stringify(t);if(el?.dataset.k===k)return;if(!el){el=document.createElement('div');el.id='okbar';el.setAttribute('role','status');document.body.appendChild(el)}el.dataset.k=k;el.innerHTML=`<div>${t.map(x=>`<p>${esc(x)}</p>`).join('')}</div><button type="button">Đóng</button>`;el.querySelector('button').onclick=()=>{delete u.banner;save();el.remove()}};
-setInterval(()=>{check();banner()},1500)}
+u.popped=(u.popped||[]).concat(L.map(o=>o.code+':'+o.st));delete u.banner;save();refresh();
+toast(L.slice(0,3).map(o=>text(o)+((o.key||o.srvCode)&&o.st==='ok'?'. Mã: '+(o.key||o.srvCode):'')).join('\n'),L.every(o=>o.st==='no'))};
+setInterval(check,1500)}
 </script>
 <style id="ux-chuong">
 html body #np.nc-p{padding:0!important;width:min(400px,calc(100vw - 16px))!important;max-width:none!important;right:8px!important;max-height:min(76dvh,620px)!important;display:flex;flex-direction:column;overflow:hidden!important}
@@ -5375,7 +5374,7 @@ window.goiFields=u=>`<label class="fl">Gói dịch vụ (chỉ áp dụng cho Kh
 window.goiSet=(u,name,days)=>{if(!adm()||!name||u.role!=='Khách hàng')return;const p=ds().find(x=>x.name===name);if(name!=='-'&&!p)return;
 window.pkgSrvDrop?.(u.id);(S.orders||(S.orders=[])).forEach(o=>{if(o.type==='pkg'&&o.uid===u.id&&o.st==='ok'&&!o.cancelAt)o.cancelAt=Date.now()});
 if(!p){u.plan='';u.planExp=0;delete u.maxdev;log('Gỡ gói của '+u.email)}else{const now=Date.now(),n=Math.floor(+days)>0?Math.floor(+days):+p.days||183;u.plan=p.name;u.planExp=now+n*864e5;u.maxdev=+p.qty||Math.max(1,Math.ceil((+p.min||0)/(+p.price||1)));
-if(u.lock)window.planPerms?.(p.name).forEach(k=>delete u.lock[k]);
+
 const o={type:'pkg',uid:u.id,email:u.email,pk:p.name,srvn:+p.srvn||0,q:u.maxdev,days:n,amt:0,adm:1,code:'ADM'+now.toString(36).toUpperCase(),plan:'Gói '+p.name+' (Admin cấp)',t:now,exp:u.planExp,st:'ok'};S.orders.unshift(o);
 if(o.srvn){if(window.pkgSrvOk?.(u.id,o.pk,o.srvn))window.pkgSrvGive(o);else toast('Đã cấp gói nhưng không đủ máy chủ trống để kèm theo.',1)}log('Cấp gói '+p.name+' cho '+u.email)}
 commit();view()}}
@@ -5402,7 +5401,7 @@ if(a&&img&&!a.classList.contains('co-logo')){a.style.setProperty('--logo','url("
 let p=c.querySelector('.dw-mau');if(!p){p=document.createElement('div');p.className='dw-mau';p.innerHTML='<label>Màu nền thẻ <input type="color" value="#1c2a4d"></label><button type="button" class="btn">Mặc định</button>';c.append(p);
 p.querySelector('input').addEventListener('input',e=>{if(!adm())return;S.dwColor=e.target.value;commit();ve()});p.querySelector('button').addEventListener('click',()=>{if(!adm())return;delete S.dwColor;commit();ve()})}
 p.hidden=!adm();if(S.dwColor&&p.querySelector('input').value!==S.dwColor)p.querySelector('input').value=S.dwColor;
-const m=!c.dataset.goi&&S.dwColor?'linear-gradient(145deg,'+S.dwColor+',color-mix(in srgb,'+S.dwColor+' 45%,#000))':'';
+const m=(adm()||!c.dataset.goi)&&S.dwColor?'linear-gradient(145deg,'+S.dwColor+',color-mix(in srgb,'+S.dwColor+' 45%,#000))':'';
 if(c.dataset.mau!==m){c.dataset.mau=m;if(m){c.style.setProperty('background',m,'important');c.style.color='#fff'}else{c.style.removeProperty('background');c.style.color=''}}};
 setInterval(ve,300)}
 </script>
@@ -5421,5 +5420,175 @@ setInterval(ve,300)}
 .dw-u .dw-mau input{width:28px!important;height:28px!important;min-height:0!important;padding:0!important;margin:0;border:2px solid #fff!important;border-radius:50%;overflow:hidden;-webkit-appearance:none;appearance:none}
 .dw-u .dw-mau input::-webkit-color-swatch-wrapper{padding:0}.dw-u .dw-mau input::-webkit-color-swatch{border:0}
 .dw-u .dw-mau .btn{width:auto!important;height:auto!important;min-height:0!important;margin:0!important;padding:5px 12px!important;font-size:12.5px!important;background:rgba(255,255,255,.12)!important;color:#fff!important;border:1px solid rgba(255,255,255,.25)!important}</style>
+<style>html body #toast.on{white-space:pre-line}.full-q{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 12px;margin-bottom:10px;border:1px solid var(--line);border-radius:12px;font-weight:700}.full-q input{width:20px;height:20px;flex:none}</style>
+<script id="ux-va-2026">
+{const root=()=>me()?.role==='Quản trị'||!!window.DQ(me());
+window.DQ=u=>!!(u&&u.plan&&u.planExp>Date.now()&&(S.dqPlans||{})[u.plan]&&(S.plans||[]).some(p=>p.name===u.plan));
+window.dqFields=()=>'';
+window.dqOpt=p=>root()?`<option value="dq"${(p.name==='Admin Full'?S.dqPlans:S.fullPlans)?.[p.name]?' selected':''}>Đặc quyền (full như admin)</option>`:'';
+window.dqLuu=(cu,n,dq)=>{const F=S.fullPlans||(S.fullPlans={}),D=S.dqPlans||(S.dqPlans={}),f=F[cu],q=D[cu];if(cu){delete F[cu];delete D[cu]}if(dq===undefined){if(f)F[n]=f;if(q)D[n]=q}else if(dq){F[n]=D[n]=true}else{delete F[n];delete D[n]}};
+window.FULL=u=>!!u&&(!!u.full||!!(u.plan&&u.planExp>Date.now()&&(S.fullPlans||{})[u.plan]&&(S.plans||[]).some(p=>p.name===u.plan)));
+const them=(on,set)=>{const f=document.querySelector('#modal form');if(!f||f.querySelector('.full-q'))return;const l=document.createElement('label');l.className='full-q';l.innerHTML='<span>Toàn quyền hệ thống như Admin</span><input type="checkbox">';const c=l.querySelector('input');c.checked=on;c.onchange=e=>{e.stopPropagation();if(!root())return;set(c.checked);commit();toast(c.checked?'Đã cấp toàn quyền':'Đã thu hồi toàn quyền')};f.prepend(l)};
+const perm=A.perm;A.perm=b=>{perm(b);const u=S.users.find(v=>v.id==b.dataset.id);if(root()&&u&&u.role!=='Quản trị')them(!!u.full,v=>{u.full=v;log((v?'Cấp':'Thu hồi')+' toàn quyền '+u.email)})};
+/* Trang riêng: lịch sử mua gói */
+const cu=window.pkgHistory,e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const tt={ok:'Đã duyệt',no:'Từ chối',paid:'Chờ đối soát',new:'Chờ thanh toán'};
+V.lsgoi=()=>head('Lịch sử mua gói','Các đơn mua và cấp gói','')+(adm()?((S.orders||[]).filter(o=>o.type==='pkg').map(o=>`<div class="card pad" style="margin-bottom:10px"><b>${e(o.plan)}</b><p class="mu">${e(o.email)}<br>${Number(o.amt||0).toLocaleString('vi-VN')}đ, ${e(o.code)}<br>${new Date(o.t).toLocaleString('vi-VN')}, ${tt[o.st]||e(o.st)}</p></div>`).join('')||'<div class="card empty">Chưa có đơn mua gói.</div>'):cu());
+window.pkgHistory=()=>adm()?'':'<p style="margin-top:16px"><button type="button" class="btn" data-go="lsgoi">Xem lịch sử mua gói</button></p>';
+const g=NAV.find(x=>x[1].some(a=>a[0]==='history'))||NAV[0];g[1].push(['lsgoi','Lịch sử mua gói','file']);NAMEOF.lsgoi='Lịch sử mua gói';
+/* Đổi màu nền admin: áp dụng cho cả trang */
+let da='';setInterval(()=>{const c=me()?.role==='Quản trị'&&S.dwColor||'',r=document.documentElement,bg=c?`color-mix(in srgb,${c} 22%,Canvas)`:'';if(c){r.style.setProperty('--bg',bg);document.body.style.setProperty('background',bg,'important')}else if(da){r.style.removeProperty('--bg');document.body.style.removeProperty('background')}da=c},400);
+if(me()){gate();view()}}
+</script>
+<style id="ux-goi-theme">
+html:root[data-goimau]{--bg:color-mix(in srgb,var(--goi) 9%,#fff)!important;--surface:color-mix(in srgb,var(--goi) 2%,#fff)!important;--line:color-mix(in srgb,var(--goi) 24%,#fff)!important;--chip:color-mix(in srgb,var(--goi) 12%,#fff)!important;--act:color-mix(in srgb,var(--goi) 18%,#fff)!important;--blue:color-mix(in srgb,var(--goi) 68%,#000)!important}
+@media(prefers-color-scheme:dark){html:root[data-goimau]:not([data-theme="light"]){--bg:color-mix(in srgb,var(--goi) 11%,#07090f)!important;--surface:color-mix(in srgb,var(--goi) 7%,#07090f)!important;--line:color-mix(in srgb,var(--goi) 24%,#07090f)!important;--chip:color-mix(in srgb,var(--goi) 12%,#07090f)!important;--act:color-mix(in srgb,var(--goi) 18%,#07090f)!important;--blue:color-mix(in srgb,var(--goi) 55%,#fff)!important}
+}
+html:root[data-goimau][data-theme="dark"]{--bg:color-mix(in srgb,var(--goi) 11%,#07090f)!important;--surface:color-mix(in srgb,var(--goi) 7%,#07090f)!important;--line:color-mix(in srgb,var(--goi) 24%,#07090f)!important;--chip:color-mix(in srgb,var(--goi) 12%,#07090f)!important;--act:color-mix(in srgb,var(--goi) 18%,#07090f)!important;--blue:color-mix(in srgb,var(--goi) 55%,#fff)!important}
+html:root[data-goimau]{--grad:linear-gradient(135deg,color-mix(in srgb,var(--goi) 66%,#000),color-mix(in srgb,var(--goi) 32%,#000))!important;--grad-btn:var(--grad)!important;--pri:color-mix(in srgb,var(--goi) 55%,#000)!important}
+html:root[data-goimau] body{background:var(--bg)!important}
+html:root[data-goimau] body .app .top{border-bottom:3px solid var(--goi)!important}
+</style>
+<script id="ux-goi-theme-js">
+{const M={Basic:'#2f74e6',Pro:'#0f9f76',Enterprise:'#8b5cf6','VIP Gold':'#d4a017'};
+const to=()=>{const u=me(),r=document.documentElement,on=u&&u.role==='Khách hàng'&&u.plan&&u.planExp>Date.now(),x=on&&((S.plans||[]).find(p=>p.name===u.plan)||{}).color,c=on?(/^#[0-9a-f]{6}$/i.test(x||'')?x:M[u.plan]||'#2f74e6'):'';
+if(c){if(r.style.getPropertyValue('--goi')!==c)r.style.setProperty('--goi',c);if(!r.hasAttribute('data-goimau'))r.setAttribute('data-goimau','')}else if(r.hasAttribute('data-goimau')){r.removeAttribute('data-goimau');r.style.removeProperty('--goi')}};
+to();setInterval(to,500)}
+</script>
+<style id="ux-khung-2026">
+/* Thông báo nổi toàn hệ thống */
+html body #toast{top:calc(env(safe-area-inset-top,0px) + 12px);bottom:auto;transform:translate(-50%,-16px)}
+html body #toast#toast.on{transform:translate(-50%,0);display:flex;align-items:center;gap:12px;width:max-content;max-width:min(420px,calc(100vw - 24px));padding:12px 16px 14px 12px;border-radius:14px;background:var(--surface);color:var(--text);border:1px solid var(--line);box-shadow:0 16px 40px rgba(2,6,23,.22);font-size:13px;font-weight:600;white-space:pre-line;overflow:hidden}
+html body #toast#toast.on::before{content:"✓"!important;display:grid!important;place-items:center;flex:none;width:30px;height:30px;border-radius:9px;background:var(--green);color:var(--surface);font-weight:800}
+html body #toast#toast.on::after{content:""!important;display:block!important;position:absolute;left:0;bottom:0;width:100%;height:3px;background:var(--green);transform-origin:left;animation:kb-bar 2.6s linear forwards}
+html body #toast#toast.on.bad::before{content:"!"!important;background:var(--red)}
+html body #toast#toast.on.bad::after{background:var(--red)}
+@keyframes kb-bar{to{transform:scaleX(0)}}
+/* Bảng chuông */
+html body #np.nc-p{border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:0 24px 60px rgba(2,6,23,.3)}
+/* Khung thanh toán và phiếu */
+html body #pay{border-radius:22px;border:1px solid var(--line);box-shadow:0 30px 80px rgba(2,6,23,.4)}
+html body #pay .pay-head{background:var(--grad);color:#fff;text-align:center}
+html body #pay header.pay-head b{display:block;font-size:30px;font-variant-numeric:tabular-nums}
+html body #pay section{margin:12px;border:1px solid var(--line);border-radius:14px;overflow:hidden;background:var(--surface)}
+html body #pay section h4{margin:0;padding:9px 14px;background:var(--chip);font-size:13px}
+html body #pay section dl{padding:4px 14px 8px}
+html body #pay .pst{counter-reset:b;display:flex;list-style:none;margin:14px 12px;padding:0}
+html body #pay .pst li{counter-increment:b;flex:1;text-align:center;font-size:12px;color:var(--muted);border:0;background:none}
+html body #pay .pst li::before{content:counter(b);display:grid;place-items:center;width:28px;height:28px;margin:0 auto 4px;border-radius:50%;border:2px solid var(--line);background:var(--surface)}
+html body #pay .pst li.on{color:var(--text);font-weight:700}
+html body #pay .pst li.on::before{background:var(--blue);border-color:var(--blue);color:var(--surface)}
+html body #pay .qrbox{text-align:center}
+html body #pay .qrf{position:relative;display:inline-block;padding:14px;border-radius:18px;background:#fff;overflow:hidden;--c:var(--blue);background-image:linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c)),linear-gradient(var(--c),var(--c));background-repeat:no-repeat;background-size:28px 4px,4px 28px;background-position:0 0,0 0,100% 0,100% 0,0 100%,0 100%,100% 100%,100% 100%}
+html body #pay .qrf{background-size:28px 4px,4px 28px,28px 4px,4px 28px,28px 4px,4px 28px,28px 4px,4px 28px}
+html body #pay .qrf::after{content:"";position:absolute;left:14px;right:14px;top:14px;height:3px;border-radius:3px;background:var(--c);box-shadow:0 0 14px 4px var(--c);opacity:.65;animation:kb-scan 2.2s ease-in-out infinite alternate;pointer-events:none}
+@keyframes kb-scan{to{top:calc(100% - 17px)}}
+html body #pay .chip{display:flex;align-items:center;gap:10px;width:max-content;max-width:calc(100% - 24px);margin:16px auto 6px;padding:9px 18px;border:2px solid var(--blue);border-radius:12px;color:var(--blue);background:none;font-size:15px;font-weight:800;animation:kb-dong .45s cubic-bezier(.2,1.6,.4,1) both}
+html body #pay .chip::before{content:"✓";display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--blue);color:var(--surface)}
+html body #pay .chip[data-st=no]{border-color:var(--red);color:var(--red)}html body #pay .chip[data-st=no]::before{content:"✕";background:var(--red)}html body #pay .chip[data-st=paid]::before{content:"…"}
+@keyframes kb-dong{from{opacity:0;transform:scale(1.5)}}
+@media(prefers-reduced-motion:reduce){html body #pay .qrf::after{display:none}html body #pay .chip,html body #toast#toast.on::after{animation:none}}
+</style>
+<style id="ux-dong-bo">
+html body #pay header.pay-head{display:grid;grid-template-columns:1fr 1fr;gap:10px;padding:20px;text-align:left}
+html body #pay header.pay-head small{grid-column:1/-1;font-size:22px;font-weight:800;opacity:1}
+html body #pay header.pay-head b,html body #pay header.pay-head span{display:flex;align-items:center;margin:0;padding:12px;min-width:0;border-radius:14px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font-size:14px;overflow-wrap:anywhere}
+html body #pay header.pay-head b{font-size:20px}
+html body #np .nc-e{padding:22px 16px;font-size:13px}
+html body #np .nc-e::before{content:"🔔";display:grid;place-items:center;width:48px;height:48px;margin:0 auto 8px;border-radius:50%;background:var(--chip);font-size:22px}
+.lsh{background:var(--grad);color:#fff;border-radius:20px;padding:18px 18px 0;margin-bottom:12px}
+.lsh h1{margin:0;font-size:22px;color:#fff}.lsh p{margin:2px 0 0;font-size:13px;opacity:.8}
+.lss{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:14px 0 6px}
+.lss div{display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:12px;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);font-size:12.5px}.lss b{font-size:22px}
+.lst{display:flex;gap:18px}.lst button{border:0;border-bottom:2px solid transparent;background:none;color:#fff;opacity:.75;padding:10px 0;font:inherit;font-size:13px;cursor:pointer}
+.lst button[aria-pressed=true]{opacity:1;font-weight:700;border-color:#fff}
+</style>
+<script id="ux-dong-bo-js">
+{let tab='all';
+const e=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';'),tt={ok:'Đã duyệt',no:'Từ chối',paid:'Chờ đối soát',new:'Chờ thanh toán'},cho=o=>o.st==='new'||o.st==='paid';
+V.lsgoi=()=>{const u=me(),all=(S.orders||[]).filter(o=>o.type==='pkg'&&(adm()||o.uid===u.id)),ok=all.filter(o=>o.st==='ok'),wait=all.filter(cho),L=tab==='ok'?ok:tab==='wait'?wait:all;
+return `<div class="lsh"><h1>Lịch sử mua gói</h1><p>${adm()?'Đơn mua và cấp gói toàn hệ thống':'Các gói bạn đã mua'}</p><div class="lss"><div><b>${ok.length}</b>Đã duyệt</div><div><b>${wait.length}</b>Đang chờ</div></div><div class="lst">${[['all','Tất cả',all],['ok','Đã duyệt',ok],['wait','Đang chờ',wait]].map(([k,n,x])=>`<button type="button" data-ls="${k}" aria-pressed="${tab===k}">${n} (${x.length})</button>`).join('')}</div></div>`+(L.map(o=>`<div class="card pad" style="margin-bottom:10px"><b>${e(o.plan)}</b><p class="mu">${adm()?e(o.email)+'<br>':''}${Number(o.amt||0).toLocaleString('vi-VN')}đ, ${e(o.code)}<br>${new Date(o.t).toLocaleString('vi-VN')}, ${o.st==='ok'&&o.cancelAt?'Đã huỷ gói':tt[o.st]||e(o.st)}</p>${o.uid===u.id&&!adm()?`<button type="button" class="btn" data-act="pkview" data-id="${e(o.code)}">${o.st==='new'?'Thanh toán tiếp':'Xem phiếu'}</button>`:''}</div>`).join('')||'<div class="card empty">Chưa có đơn nào trong mục này.</div>')};
+document.addEventListener('click',ev=>{const b=ev.target.closest('[data-ls]');if(b){tab=b.dataset.ls;view()}});
+if(me())view()}
+</script>
+<style id="ux-toast-fix">html body #toast#toast,html body #toast#toast.on{top:calc(env(safe-area-inset-top,0px) + 12px)!important;bottom:auto!important;height:max-content!important;min-height:0!important;max-height:40vh!important}</style>
+<script id="ux-nv-khach">
+/* Khách hàng tự quản lý nhân viên của mình; không bao giờ chạm tới tài khoản khác */
+{const base=V.users,x=v=>String(v??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const chu=()=>{const u=me();return u&&u.role==='Khách hàng'&&!adm()?u:null},mine=()=>S.users.filter(v=>chu()&&v.owner===S.me&&v.role==='Nhân viên');
+const ok=()=>{if(!chu())return false;if(typeof locked==='function'&&locked('users')){toast('Gói hoặc quyền hiện tại chưa mở chức năng Người dùng.',1);return false}return true};
+V.users=(...a)=>!chu()?(me()?.owner?head('Người dùng','Tài khoản nhân viên không được quản lý người dùng',''):base(...a)):head('Nhân viên','Tài khoản do bạn tạo','<button class="btn pri" data-act="nvsua">Thêm nhân viên</button>')+(mine().map(v=>`<div class="card pad" style="margin-bottom:10px"><b>${x(v.name)}</b><p class="mu">${x(v.email)}<br>${x(v.tel||'—')}, tối đa ${x(v.maxdev)} thiết bị</p><button class="btn" data-act="nvsua" data-id="${v.id}">Sửa</button> <button class="btn" data-act="nvxoa" data-id="${v.id}">Xóa</button></div>`).join('')||'<div class="card empty">Bạn chưa có nhân viên nào.</div>');
+A.nvsua=b=>{if(!ok())return;const v=mine().find(y=>y.id==b.dataset.id);if(b.dataset.id&&!v)return;const f=(n,t,val,type,req)=>`<label class="fl">${t}<input name="${n}" type="${type}" value="${x(val)}"${req?' required':''}></label>`;
+modal(v?'Sửa nhân viên':'Thêm nhân viên',f('name','Họ tên',v?.name,'text',1)+(v?'':f('email','Email','','email',1))+f('tel','Số điện thoại',v?.tel,'tel')+f('pw',v?'Mật khẩu mới (để trống = giữ nguyên)':'Mật khẩu (từ 6 ký tự)','','password',!v)+f('maxdev','Số thiết bị tối đa',v?.maxdev||1,'number',1),'Lưu',d=>{const o=chu();if(!o)return;
+const n=Math.floor(+d.maxdev),used=mine().filter(y=>y!==v).reduce((t,y)=>t+(+y.maxdev||0),0)+(S.devices||[]).filter(y=>y.uid===o.id).length,max=+o.maxdev||0,em=v?v.email:d.email.trim().toLowerCase();
+if(!(n>=1)){toast('Số thiết bị tối thiểu là 1.',1);return false}
+if(max&&used+n>max){toast('Gói của bạn chỉ còn '+Math.max(0,max-used)+' thiết bị để phân cho nhân viên.',1);return false}
+if(!v&&S.users.some(y=>y.email.toLowerCase()===em)){toast('Email này đã có tài khoản.',1);return false}
+if((!v||d.pw)&&d.pw.length<6){toast('Mật khẩu cần ít nhất 6 ký tự.',1);return false}
+const r=v||{id:++S.nid,t:Date.now(),email:em,credit:0,role:'Nhân viên',owner:o.id};
+Object.assign(r,{name:d.name.trim(),tel:(d.tel||'').trim(),maxdev:n,exp:o.exp});if(d.pw){r.ph=h(d.pw);r.dpw=d.pw}
+if(!v)S.users.push(r);log((v?'Sửa':'Thêm')+' nhân viên '+em);commit();toast('Đã lưu nhân viên')})};
+A.nvxoa=b=>{if(!ok())return;const v=mine().find(y=>y.id==b.dataset.id);if(v)ask('Xóa nhân viên '+x(v.name)+'?','Xóa',()=>{S.users=S.users.filter(y=>y!==v);log('Xóa nhân viên '+v.email);commit();toast('Đã xóa')})};
+if(me())view()}
+</script>
+<style id="ux-goi-xin">
+html:root[data-goimau]{--grad:linear-gradient(135deg,var(--g1) 0%,var(--g2) 55%,var(--g3) 100%)!important;--grad-btn:var(--grad)!important}
+html:root[data-goimau] body{background:radial-gradient(90vw 55vh at 100% 0,color-mix(in srgb,var(--goi) 26%,transparent),transparent 70%),radial-gradient(80vw 50vh at 0 100%,color-mix(in srgb,var(--g2) 18%,transparent),transparent 70%),var(--bg)!important;background-attachment:fixed!important}
+html:root[data-goimau] body .app .top{border-bottom:0!important;box-shadow:0 2px 0 var(--goi),0 8px 24px color-mix(in srgb,var(--goi) 28%,transparent)}
+html:root[data-goimau] body .dw-u[data-goi],html:root[data-goimau] body .lsh,html:root[data-goimau] body #np .nc-h,html:root[data-goimau] body #pay .pay-head{background:radial-gradient(100% 80% at 100% 0,rgba(255,255,255,.2),transparent 60%),var(--grad)!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.25)}
+</style>
+<script id="ux-goi-xin-js">
+{const P={Basic:['#0a1f4d','#1546a0','#2f7de1'],Pro:['#032b24','#06624c','#0f9f76'],Enterprise:['#1d0b45','#4a1d96','#8b5cf6'],'VIP Gold':['#161005','#4d3708','#96700f']};
+const to=()=>{const r=document.documentElement;if(!r.hasAttribute('data-goimau'))return;const u=me(),x=((S.plans||[]).find(p=>p.name===u?.plan)||{}).color,g=!/^#[0-9a-f]{6}$/i.test(x||'')&&P[u?.plan]||['color-mix(in srgb,var(--goi) 28%,#000)','color-mix(in srgb,var(--goi) 60%,#000)','color-mix(in srgb,var(--goi) 82%,#000)'];
+g.forEach((c,i)=>{if(r.style.getPropertyValue('--g'+(i+1))!==c)r.style.setProperty('--g'+(i+1),c)})};
+to();setInterval(to,500)}
+</script>
+<script id="ux-admin-full">
+{const T='Admin Full',root=()=>me()?.role==='Quản trị',phu=()=>!!me()&&!root()&&adm(),goc=id=>S.users.some(v=>v.id==id&&v.role==='Quản trị');
+if(!S.afAdded){if(!S.plans)S.plans=plans().map(p=>({...p}));S.plans.push({name:T,desc:'Toàn quyền hệ thống, chỉ admin gốc cấp.',price:0,setup:0,min:0,qty:9999,days:365,color:'#b91c1c',hot:false,feats:['Toàn quyền như quản trị viên','Không quản lý được admin gốc'],perms:Object.keys(window.PERMS||{})});(S.fullPlans||(S.fullPlans={}))[T]=true;S.afAdded=1;commit()}
+/* Chỉ admin gốc thấy và cấp gói này */
+const pr=V.pricing;V.pricing=(...a)=>{const h=pr(...a);if(root()||window.DQ(me()))return h;const t=document.createElement('template');t.innerHTML=h;const d=document.createElement('div');d.append(t.content);return d.innerHTML};
+const gf=window.goiFields;window.goiFields=u=>(root()||window.DQ(me()))?gf(u):gf(u).replace(`<option value="${T}">${T}</option>`,'');
+const gs=window.goiSet;window.goiSet=(u,n,d)=>{if(n===T&&!root()&&!window.DQ(me()))return;gs(u,n,d)};
+/* Ẩn admin gốc khỏi tài khoản toàn quyền */
+const us=V.users;V.users=(...a)=>{if(!phu())return us(...a);const all=S.users;S.users=all.filter(v=>v.role!=='Quản trị');try{return us(...a)}finally{S.users=all}};
+addEventListener('click',ev=>{const b=ev.target.closest&&ev.target.closest('[data-act]');if(!b||root())return;const act=b.dataset.act,p=plans()[+b.dataset.i2];
+const cam=(phu()&&(act==='wipe'||['eu','perm','sethan','bohan'].includes(act)&&goc(b.dataset.id)||act==='del'&&b.dataset.k==='users'&&goc(b.dataset.id)))||(!window.DQ(me())&&['pledit','pldel'].includes(act)&&p?.name===T);
+if(cam){ev.preventDefault();ev.stopImmediatePropagation();toast('Chỉ admin gốc được thực hiện thao tác này.',1)}},true);
+/* Không cho tạo hoặc nâng tài khoản thành Quản trị */
+new MutationObserver(()=>{if(phu())document.querySelectorAll('#modal select[name=role] option').forEach(o=>{if((o.value||o.textContent)==='Quản trị')o.remove()})}).observe(document.getElementById('modal'),{childList:true,subtree:true});
+if(me())view()}
+</script>
+<script id="ux-goi-free">
+{const F=()=>S.freePlans||(S.freePlans={}),qtyFree=p=>+p.qty||(+p.price?Math.max(1,Math.ceil((+p.min||0)/p.price)):1),dacquyen=n=>!!(S.fullPlans||{})[n];
+const df=window.dqFields;window.dqFields=p=>df(p)+(me()&&adm()&&p.name!=='Admin Full'?`<label class="fl">Miễn phí<select name="free"><option value="">Không</option><option value="1"${F()[p.name]?' selected':''}>Có</option></select></label>`:'');
+const dl=window.dqLuu;window.dqLuu=(cu,n,dq)=>{dl(cu,n,dq);const d=document.querySelector('#modal [name=free]'),on=d?!!d.value:!!F()[cu];if(cu)delete F()[cu];delete F()[n];if(on){if(dacquyen(n))toast('Gói đặc quyền không thể đặt miễn phí.',1);else F()[n]=true}};
+const pr=V.pricing;V.pricing=(...a)=>{const t=document.createElement('template');t.innerHTML=pr(...a);const ds=plans();t.content.querySelectorAll('.pl-c').forEach(c=>{const b=c.querySelector('[data-i2]'),p=b&&ds[+b.dataset.i2];if(!p||!F()[p.name]||dacquyen(p.name))return;
+const g=c.querySelector('.pl-p'),tong=c.querySelector('.uu-t span');if(g)g.innerHTML='<b>Miễn phí</b> / '+dur(planDays(p));if(tong)tong.textContent='Thành tiền: 0đ';c.querySelector('small')?.remove();
+const m=c.querySelector('[data-act=buy]');if(m){if(m.textContent==='Gia hạn')m.remove();else m.textContent='Nhận miễn phí'}});const d=document.createElement('div');d.append(t.content);return d.innerHTML};
+const mua=A.buy;A.buy=b=>{const u=me(),p=plans()[+b.dataset.i2];if(!u||!p||!F()[p.name]||dacquyen(p.name))return mua(b);if(u.role!=='Khách hàng')return;
+if(u.plan&&u.planExp>Date.now())return toast('Bạn đang dùng gói '+u.plan+'. Gói miễn phí chỉ nhận được khi không còn gói nào.',1);
+const now=Date.now(),days=planDays(p),q=qtyFree(p);u.plan=p.name;u.planExp=now+days*864e5;u.maxdev=q;
+const o={type:'pkg',uid:u.id,email:u.email,pk:p.name,srvn:+p.srvn||0,q,days,amt:0,adm:1,code:'FREE'+now.toString(36).toUpperCase(),plan:'Gói '+p.name+' (Miễn phí)',t:now,exp:u.planExp,st:'ok',popped:1};(S.orders||(S.orders=[])).unshift(o);u.popped=(u.popped||[]).concat(o.code+':ok');
+if(o.srvn){if(window.pkgSrvOk?.(u.id,o.pk,o.srvn))window.pkgSrvGive(o);else toast('Không đủ máy chủ trống để kèm theo.',1)}
+log('Nhận gói miễn phí '+p.name);commit();toast('Đã kích hoạt gói '+p.name)};
+if(me())view()}
+</script>
+<script id="ux-gia-goi">
+{const so=v=>+String(v||'').replace(/\D/g,'')||0,fm=n=>n.toLocaleString('en-US');
+const ve=f=>{const g=f.querySelector('[name=price]'),q=f.querySelector('[name=qty]'),t=f.querySelector('.gia-tron input');if(!g||!q||!t)return;const n=Math.max(1,so(q.value)),gia=so(g.value);if(document.activeElement!==t)t.value=fm(gia*n);f.querySelector('.gia-tron small').textContent='Thành tiền thực tế: '+fm(gia*n)+'đ ('+fm(gia)+'đ × '+fm(n)+' thiết bị, chưa trừ giảm giá)'};
+new MutationObserver(()=>{const f=document.querySelector('#modal form'),q=f?.querySelector('[name=qty]');if(!q||!f.querySelector('[name=price]')||f.querySelector('.gia-tron'))return;const l=document.createElement('label');l.className='fl gia-tron';l.style.gridColumn='1/-1';l.innerHTML='Giá trọn gói (đ)<input type="text" inputmode="numeric" autocomplete="off"><small class="mu"></small>';q.closest('label').before(l);ve(f)}).observe(document.getElementById('modal'),{childList:true,subtree:true});
+document.addEventListener('input',e=>{const f=e.target.closest?.('#modal form');if(!f||!f.querySelector('.gia-tron'))return;if(e.target.closest('.gia-tron')){const n=Math.max(1,so(f.querySelector('[name=qty]').value));f.querySelector('[name=price]').value=fm(Math.round(so(e.target.value)/n))}if(e.target.closest('.gia-tron')||['price','qty'].includes(e.target.name))ve(f)});
+const pr=V.pricing;V.pricing=(...a)=>{const t=document.createElement('template');t.innerHTML=pr(...a);const ds=plans();t.content.querySelectorAll('.pl-c').forEach(c=>{const p=ds[+c.querySelector('[data-i2]')?.dataset.i2];if(p&&(S.dqPlans||{})[p.name])c.querySelector('.pl-h')?.insertAdjacentHTML('beforeend','<span class="pl-tag">Đặc quyền</span>')});const d=document.createElement('div');d.append(t.content);return d.innerHTML};
+if(me())view()}
+</script>
+<script id="ux-af-gia">
+{const mua=A.buy;A.buy=b=>{const p=plans()[+b.dataset.i2];if(p&&p.name==='Admin Full'&&!(+p.price>0))return toast('Gói này chưa được đặt giá. Vui lòng liên hệ quản trị viên.',1);return mua(b)};if(me())view()}
+</script>
+<script id="ux-rieng-thiet-bi">
+/* Mọi giao diện: chỉ admin gốc thấy thiết bị của tất cả tài khoản */
+Object.keys(V).forEach(k=>{const f=V[k];V[k]=(...a)=>{if(!me()||me().role==='Quản trị')return f(...a);const D=S.devices;S.devices=D.filter(d=>d.uid===S.me);try{return f(...a)}finally{S.devices=D}}});
+if(me())view();
+</script>
 </body>
 </html>
